@@ -1,0 +1,9 @@
+# Generated caches
+cache/
+__pycache__/
+.pytest_cache/
+
+# Downloaded data files are reproducible from the source listed in data/README.md
+data/*.fa
+data/*.conf
+
