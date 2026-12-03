@@ -1,0 +1,207 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.87in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\abovecaptionskip}{6pt}
+\setlength{\belowcaptionskip}{3pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\raggedbottom
+\input{results.tex}
+
+\title{Local Sequence Search Against a\\ Probabilistic Ancestral Genome}
+\author{COMP 561 Final Project}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.7em}
+\begin{abstract}
+An inferred ancestral genome provides a distribution over nucleotides at every position. Searching its most probable sequence discards alternatives that could support a query. We implemented a seed-and-extend local aligner that retains probabilities in both seed lookup and alignment scoring. The search extends contiguous weighted words without gaps, then applies bidirectional pair-HMM Viterbi with X-drop. We evaluated it on \TestPositive{} held-out queries with known source alignments and \TestNegative{} unrelated controls. Top-1 recovery was \WeightedTopOne{} with weighted seeds, \CalledTopOne{} with called-reference seeds and the same scorer, and \BlastTopOne{} for BLAST on the maximum-probability reference. We separately measured seed recovery, alignment accuracy within the known source interval, and the work saved by pruning. These comparisons identify where reference uncertainty changes the search and where other stages limit its effect.
+\end{abstract}
+
+\section{Introduction}
+
+A DNA reference is usually represented as one nucleotide at each position. For an inferred ancestor, each letter instead summarizes evidence from related genomes. For example, a called C with probability 0.60 leaves 0.40 probability distributed among alternatives. If a query contains an alternative at that position, its support should depend on the available evidence. This matters during both seed lookup, which determines where the aligner looks, and extension, which determines how it ranks alignments.
+
+We study local alignment of a fixed DNA query against the \ReferenceLength{}-base Boreoeutherian ancestral fragment supplied for the course project. Related work on ancestral reconstruction gives the biological context for treating the reference as uncertain \cite{blanchette2004}. An alignment can cover part of the query, choose either orientation, and include substitutions and indels. The search returns scored alignments in reference coordinates.
+
+\subsection{Prior work and study questions}
+
+Altschul et al.\ \cite{altschul1997} use word hits, ungapped extension, and score-triggered gapped extension to avoid computing an entire dynamic programming matrix. Barton et al.\ \cite{barton2020} define thresholded word occurrences in weighted sequences. Durbin et al.\ \cite{durbin1998} give the pair-HMM alignment framework. Frith et al.\ \cite{frith2010} incorporate uncertain sequencing bases into likelihood-ratio scores, and Hudek and Brown \cite{hudek2005} apply related reasoning to ambiguous ancestral bases.
+
+Our implementation combines these ideas for a single probabilistic reference. We ask whether alternative word spellings recover additional source loci, whether probabilistic match emissions improve an alignment when the locus is known, and what computation is saved by restricting extension to seeded paths.
+
+\newpage
+\section{Methods}
+
+\subsection{Reference distribution and alignment score}
+
+At position \(j\), let \(r_j\) be the called base and \(c_j\) its confidence. We set \(P_j(r_j)=c_j\) and \(P_j(b)=(1-c_j)/3\) for each other base. This distribution treats positions independently. A match state aligns a query nucleotide \(q_i\) to reference position \(j\). Conditional on the unknown reference base \(b\), the substitution model \(E(q_i\mid b)\) assigns probability \(1-\epsilon\) to identity and \(\epsilon/3\) to each other base. Its match emission is
+\[
+e_M(q_i,j)=\sum_{b\in\{\mathrm A,\mathrm C,\mathrm G,\mathrm T\}} P_j(b)E(q_i\mid b).
+\]
+This adapts uncertainty-aware alignment scoring \cite{frith2010,hudek2005} to the reference side. We use \(\epsilon=0.02\) in both scorers and take the background frequencies \(f\) from the average reference distribution.
+
+The pair-HMM starts and ends its alignment core in state \(M\). Query insertion \(I\) consumes one query base drawn from \(f\). Deletion \(D\) consumes a reference position without emitting a query base. Each gap has opening probability 0.005 and extension probability 0.30. Termination from \(M\) has probability \(\omega=0.01\). The background \(H_0\) generates the query segment \(q\) with geometric length parameter \(\eta=0.01\) and independently drawn bases. For path \(A\) starting at reference position \(j_0\), we score
+\[
+S(q,A,j_0)=
+\log_2\frac{P_{H_1}(q,A,\mathrm{End}\mid P,j_0)}
+{\eta(1-\eta)^{|q|-1}\prod_{i=1}^{|q|} f(q_i)}.
+\]
+This is a segment log-likelihood ratio. The match and insertion scores each include a term for consuming a query base under the background length distribution. Viterbi maximizes the score over the paths it considers. We use explicit length and termination terms because they affect the ranking of local segments \cite{frith2020}.
+
+\subsection{Weighted lookup and seed extension}
+
+A word \(s\) of length \(w\) at reference start \(j\) qualifies when \(\prod_{k=0}^{w-1}P_{j+k}(s_k)\) meets the cutoff. A per-base cutoff \(\rho\) corresponds to a word cutoff of \(\rho^w\). We store DNA strings in one dictionary, with a list of positions and log-probabilities for each word. A depth-first construction prunes a prefix when even its most probable continuation falls below every remaining cutoff. Our dictionary implements the weighted occurrence criterion of Barton et al.\ \cite{barton2020} for configured word lengths.
+
+We look up overlapping words on both query orientations and extend hits without gaps until the running score falls more than \(X_u\) bits below its best value. An ungapped score of at least \(T_u\) triggers gapped Viterbi from the middle aligned pair. On each side of that anchor, dynamic programming visits reachable states and prunes paths more than \(X_g\) bits below the best endpoint reached so far. We score the anchor and end transition once. We then rank, deduplicate, and report at most five hits. This extends Gapped BLAST's search structure \cite{altschul1997} with our pair-HMM score.
+
+\newpage
+\section{Evaluation}
+
+\subsection{Queries and reference baselines}
+
+We divided the reference into consecutive 10,000-base blocks and assigned \DevBlocks{} blocks to development and \TestBlocks{} to held-out testing using a fixed random seed. All methods searched the full reference. The split controls where benchmark queries originate. For each source span of 50, 100, or 200 bases, we sampled one nucleotide per position from \(P_j\), then applied an independent edit process. Table~\ref{tab:noise} gives edit probabilities per unprocessed source base. We stored the true coordinate of each retained base, including substitutions, and marked inserted bases. Half the positive queries were reverse-complemented after editing.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Condition & Substitution probability & Indel probability & Bases per indel\\
+\midrule
+No added edits & 0 & 0 & 0\\
+Moderate & 0.05 & 0.01 & 1\\
+Stress & 0.10 & 0.02 & 3\\
+\bottomrule
+\end{tabular}
+\caption{Independent edit process. Insertion and deletion events were equally likely.}
+\label{tab:noise}
+\end{table}
+
+We balanced source span, edit condition, and source confidence, with confidence terciles defined on development spans. There were \DevPositive{} positive development queries and \TestPositive{} positive test queries. Each split also had unrelated controls drawn independently from \(f\), matched to observed query lengths (\DevNegative{} development and \TestNegative{} test). A separate sample generated from the scoring HMM served as a diagnostic. Even without added edits, sampling from the reference can yield letters that differ from the calls.
+
+We compared weighted and called-reference seeding with the same pair-HMM and extension settings. For the external baseline, we ran local \texttt{blastn} on the most probable base at each position. The supplied calls were already the most probable bases. We used \WordLength{}-mers for the internal comparison. The development sweep selected \(\rho=\SeedRho\), \(X_u=\UngappedDrop\), \(T_u=\UngappedGate\), and \(X_g=\GappedDrop\). With a 1\% false-hit target on development controls, the reporting cutoffs were \WeightedThreshold{} and \CalledThreshold{} log-odds bits for the two in-house methods and \BlastThreshold{} BLAST bits. We froze these settings for test queries.
+
+A recovered hit had the correct strand and contained at least half of the true aligned pairs. We also measured top-hit pair precision and recall. We tracked seed and anchor recovery separately and recorded how many gapped DP cells were visited. Incomplete searches counted as queries without confirmed recovery. Timing separates search from index or database preparation.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Top 1 & Top 5 & Pair recall & False hits & Search (s)\\
+\midrule
+\MainRows
+\bottomrule
+\end{tabular}
+\caption{Held-out recovery, mean top-hit pair recall, and false hits per unrelated control query. Search time covers the full held-out batch.}
+\label{tab:main}
+\end{table}
+
+\newpage
+\section{Results}
+
+\subsection{Search recovery and computational work}
+
+Weighted and called seeds recovered \WeightedWins{} and \CalledWins{} of \TestPositive{} source alignments at rank one, respectively (Table~\ref{tab:main}). The paired top-1 difference was \SeedDelta{} percentage points, with a 95\% source-block bootstrap interval of \([\SeedCILow,\SeedCIHigh]\). The corresponding difference versus MAP-reference BLAST was \ExternalDelta{} points \(([\ExternalCILow,\ExternalCIHigh])\). There were \WeightedIncomplete{} incomplete weighted searches and \CalledIncomplete{} incomplete called-seed searches across positives and controls.
+
+Across positive queries, seed recall was \WeightedSeedRecall{} with weighted seeds and \CalledSeedRecall{} with called seeds. The recall of anchors that passed ungapped screening was \WeightedAnchorRecall{} and \CalledAnchorRecall{}, respectively. Table~\ref{tab:confidence} shows the relationship between seed and final recovery across confidence groups. Seed recall measures whether at least one word agreed with all the corresponding true pairs. Anchor recall checks for at least one passing anchor at a true aligned pair, including anchors found by extending from another seed.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Seed recall} & \multicolumn{3}{c}{Top-1 recovery}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-7}
+Confidence & \(n\) & Called & Weighted & Called & Weighted & BLAST\\
+\midrule
+\ConfidenceRows
+\bottomrule
+\end{tabular}
+\caption{Recovery by source confidence. The same held-out queries were used for every method.}
+\label{tab:confidence}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Index & Occurrences & MiB & Build (s) & Seeds/query & Gapped cells/query\\
+\midrule
+\WorkRows
+\bottomrule
+\end{tabular}
+\caption{Cached index size and mean search work per held-out query, including unrelated controls. The weighted build cutoff supports the development sweep. BLAST database preparation took \BlastBuildSeconds{} s.}
+\label{tab:work}
+\end{table}
+
+\subsection{Scoring and extension diagnostics}
+
+When exact Viterbi was given the true reference span, changing from MAP letters to the probabilistic score changed mean aligned-pair recall from \MapPairRecall{} to \ProfilePairRecall{} and precision from \MapPairPrecision{} to \ProfilePairPrecision{}. Giving the scorer the true span holds candidate discovery fixed.
+
+\begin{center}
+\small
+\begin{tabular}{lrrr@{\hspace{1.6em}}rr}
+\toprule
+& \multicolumn{3}{c}{Full-search top-1 recovery} & \multicolumn{2}{c}{Known-span pair recall}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Edit condition & Called & Weighted & BLAST & MAP & Profile\\
+\midrule
+\NoiseRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+In a \PruningQueries{}-query diagnostic using a recorded aligned pair as an anchor, requiring that anchor changed \AnchoringChanged{} of the exact local scores. X-drop evaluated \PruningCellFraction{} of the cells visited by exact anchored Viterbi and changed \PruningChanged{} best scores. The HMM-matched diagnostic recovered \DiagnosticRecovered{} of \DiagnosticTotal{} accepted queries from \DiagnosticAttempts{} attempts.
+
+\newpage
+\section{Discussion}
+
+Weighted seeding recovered \LowWeightedWins{} of \LowQueryCount{} queries in the lower-confidence group, compared with \LowCalledWins{} for called seeding, while evaluating \CellRatio{} times as many gapped cells per query overall. Some seeds still failed to produce a useful anchor or traceback, which is why recovery was lower than seed recall. The confidence interval for the top-1 difference versus BLAST includes zero, and BLAST finished substantially faster. The clearest advantage of retaining uncertainty was in the known-span experiment, where both scorers had access to the same true source interval.
+
+The development sweep shows the trade-off in gapped extension. At the selected seed and ungapped settings, moving from the initial \OriginalDrop{}-bit cutoff to the selected \GappedDrop{}-bit cutoff changed top-1 recovery from \DevBeforeDrop{} to \DevAfterDrop{} of \DevPositive{} and gapped work from \DevBeforeCells{} million to \DevAfterCells{} million DP cells. The weighted index also has an upfront storage cost. Our batch times compare a Python implementation and local BLAST on \SystemName{} (\MachineName{}, Python \PythonVersion{}). DP cells measure work within our search. The Python benchmark process peaked at \PeakMiB{} MiB, including both in-house indexes and the benchmark results.
+
+The benchmark uses simulated queries from one ancestral fragment. Independent base draws omit correlations between positions. Fixed-length synthetic indels also cover a limited set of gap patterns. In repetitive sequence, one recorded edit history may have equivalent alignments nearby. At a single reference position, the underlying ancestral base is itself inferred. The results establish how the search behaves under the recorded simulation and reference assumptions.
+
+A larger study could vary word length at matched seed or extension budgets, test other gap distributions and ancestry models, and assess Forward reranking on fixed reported intervals. It would also be useful to test over several reconstructed fragments. The implementation preserves the query manifests, settings, and intermediate counts needed to repeat these comparisons.
+
+\begin{thebibliography}{6}
+\small
+\setlength{\itemsep}{2pt}
+\bibitem{altschul1997}
+Altschul SF et al. Gapped BLAST and PSI-BLAST: a new generation of protein database search programs.
+\textit{Nucleic Acids Research} 25, 3389--3402 (1997).
+\href{https://doi.org/10.1093/nar/25.17.3389}{DOI}
+\bibitem{barton2020}
+Barton C, Kociumaka T, Liu C, Pissis SP, Radoszewski J. Indexing weighted sequences: Neat and efficient.
+\textit{Information and Computation} 270, 104462 (2020).
+\href{https://doi.org/10.1016/j.ic.2019.104462}{DOI}
+\bibitem{blanchette2004}
+Blanchette M et al. Reconstructing large regions of an ancestral mammalian genome in silico.
+\textit{Genome Research} 14, 2412--2423 (2004).
+\href{https://pubmed.ncbi.nlm.nih.gov/15574820/}{Article}
+\bibitem{durbin1998}
+Durbin R, Eddy SR, Krogh A, Mitchison G. \textit{Biological Sequence Analysis}, Chapter 4.
+Cambridge University Press (1998).
+\href{https://doi.org/10.1017/CBO9780511790492.005}{DOI}
+\bibitem{frith2010}
+Frith MC, Wan R, Horton P. Incorporating sequence quality data into alignment improves DNA read mapping.
+\textit{Nucleic Acids Research} 38, e100 (2010).
+\href{https://doi.org/10.1093/nar/gkq010}{DOI}
+\bibitem{frith2020}
+Frith MC. How sequence alignment scores correspond to probability models.
+\textit{Bioinformatics} 36, 408--415 (2020).
+\href{https://doi.org/10.1093/bioinformatics/btz576}{DOI}
+\bibitem{hudek2005}
+Hudek AK, Brown DG. Ancestral sequence alignment under optimal conditions.
+\textit{BMC Bioinformatics} 6, 273 (2005).
+\href{https://doi.org/10.1186/1471-2105-6-273}{DOI}
+\end{thebibliography}
+\end{document}

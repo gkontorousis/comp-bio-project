@@ -2,8 +2,13 @@
 cache/
 __pycache__/
 .pytest_cache/
+.venv/
+*.egg-info/
 
 # Downloaded data files are reproducible from the source listed in data/README.md
 data/*.fa
 data/*.conf
 
+*.DS_Store
+
+*.pdf 

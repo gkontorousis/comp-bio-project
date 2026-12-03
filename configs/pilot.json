@@ -1,0 +1,26 @@
+{
+  "reference": "../data/chr22.maf.ancestors.42000000.complete.boreo.fa",
+  "confidence": "../data/chr22.maf.ancestors.42000000.complete.boreo.conf",
+  "cache": "../cache/indexes",
+  "index": {
+    "lengths": [11],
+    "build_rho": 0.75
+  },
+  "search": {
+    "word_length": 11,
+    "seed_rho": 0.80,
+    "x_u": 8,
+    "t_u": 12,
+    "x_g": 12,
+    "report_cutoff": 0
+  },
+  "simulation": {
+    "seed": 561,
+    "block_size": 10000,
+    "spans": [50, 100, 200],
+    "development_per_group": 10,
+    "test_per_group": 20,
+    "controls_per_span": 200,
+    "diagnostic_queries": 24
+  }
+}
