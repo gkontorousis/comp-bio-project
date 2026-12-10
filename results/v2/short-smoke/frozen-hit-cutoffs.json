@@ -1,0 +1,22 @@
+{
+  "weighted_forward": {
+    "primary": 27.705559661319757,
+    "lower_false_hit_target": 27.705559661319757,
+    "higher_false_hit_target": 27.705559661319757
+  },
+  "weighted_viterbi": {
+    "primary": 27.705322119705265,
+    "lower_false_hit_target": 27.705322119705265,
+    "higher_false_hit_target": 27.705322119705265
+  },
+  "called_forward": {
+    "primary": 26.36325867162756,
+    "lower_false_hit_target": 26.36325867162756,
+    "higher_false_hit_target": 26.36325867162756
+  },
+  "map_blast": {
+    "primary": 29.200000000000003,
+    "lower_false_hit_target": 29.200000000000003,
+    "higher_false_hit_target": 29.200000000000003
+  }
+}

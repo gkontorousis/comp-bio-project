@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 100" width="330" height="100" role="img" aria-labelledby="title desc">
+  <title id="title">Geometric background model</title>
+  <desc id="desc">From the background state, continue with probability r and emit a base from f, or stop with probability one minus r.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#273444"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="328" height="98" rx="8" fill="#fff" stroke="#dbe2e8"/>
+  <g fill="none" stroke="#273444" stroke-width="1.45" marker-end="url(#arrow)">
+    <path d="M76 70H135"/>
+    <path d="M196 70H256"/>
+    <path d="M183 55C208 11 123 11 148 55"/>
+  </g>
+  <g fill="#fff" stroke="#273444" stroke-width="1.3">
+    <rect x="20" y="56" width="56" height="28" rx="14"/>
+    <rect x="135" y="55" width="61" height="30" fill="#edf4fa"/>
+    <rect x="256" y="56" width="54" height="28" rx="14"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#162331">
+    <text x="48" y="75">Begin</text>
+    <text x="165" y="75">H₀</text>
+    <text x="283" y="75">End</text>
+    <text x="165" y="20">r · emit from f</text>
+    <text x="226" y="61">1 − r</text>
+  </g>
+</svg>

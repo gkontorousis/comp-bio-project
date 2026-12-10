@@ -1,0 +1,129 @@
+{
+  "settings": {
+    "seed": 561,
+    "block_size": 10000,
+    "spans": [
+      50,
+      100,
+      200
+    ],
+    "development_per_group": 10,
+    "test_per_group": 20,
+    "controls_per_span": 200,
+    "diagnostic_queries": 24
+  },
+  "reference": {
+    "called_sha256": "213eb93c215adcde49d37f58233d5415d32744827efff33939056a6d9ba139a5",
+    "confidence_sha256": "729325866d77823a883232502aa72578dbeede02ef087f9b07c40da538d00a24"
+  },
+  "model": {
+    "epsilon": 0.02,
+    "alpha_i": 0.005,
+    "alpha_d": 0.005,
+    "beta_i": 0.3,
+    "beta_d": 0.3,
+    "omega": 0.01,
+    "eta": 0.01,
+    "background": "reference"
+  },
+  "blocks": {
+    "development": [
+      1,
+      47,
+      7,
+      48,
+      22,
+      29,
+      6,
+      50,
+      5,
+      51,
+      53,
+      18,
+      34,
+      16,
+      9,
+      0,
+      35,
+      20,
+      30,
+      28
+    ],
+    "test": [
+      44,
+      4,
+      36,
+      58,
+      27,
+      3,
+      42,
+      41,
+      25,
+      31,
+      12,
+      38,
+      54,
+      26,
+      33,
+      60,
+      8,
+      46,
+      17,
+      45,
+      19,
+      21,
+      39,
+      15,
+      40,
+      23,
+      59,
+      37,
+      43,
+      56,
+      11,
+      14,
+      52,
+      13,
+      49,
+      2,
+      57,
+      32,
+      24,
+      10,
+      55
+    ]
+  },
+  "development_confidence_terciles": {
+    "50": [
+      0.9210000000015134,
+      0.9564000000015465
+    ],
+    "100": [
+      0.9206000000011408,
+      0.9538000000013562
+    ],
+    "200": [
+      0.9202499999899495,
+      0.9507000000009793
+    ]
+  },
+  "query_counts": {
+    "development": {
+      "positive": 270,
+      "negative": 600
+    },
+    "test": {
+      "positive": 540,
+      "negative": 600
+    }
+  },
+  "hmm_matched_diagnostic": {
+    "attempts": 32,
+    "outcomes": {
+      "boundary": 0,
+      "length": 8,
+      "accepted": 24
+    },
+    "acceptance_rate": 0.75
+  }
+}

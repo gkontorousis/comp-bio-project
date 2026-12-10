@@ -8,6 +8,7 @@ from typing import Callable
 
 import numpy as np
 
+from ._kernels import library
 from .io import base_codes
 from .model import CONSUMES, D, I, IMPOSSIBLE, M, OPERATIONS, ScoringModel
 
@@ -87,9 +88,44 @@ def exact_viterbi(query: str, model: ScoringModel, *, local: bool = True) -> Ali
 
 
 def fixed_forward(query: str, model: ScoringModel) -> float:
-    """Sum paths starting and ending in M at the endpoints of both slices."""
-    scores, _ = _dense_matrices(base_codes(query), model, local=False, forward=True)
-    return float(scores[M, -1, -1]) + model.finish
+    """Sum fixed-endpoint paths with storage linear in the reference span."""
+    return forward_interval(base_codes(query), model, 0, len(query), 0, model.match.shape[1])
+
+
+def forward_interval(encoded, model, q_start, q_end, r_start, r_end, transitions=None):
+    n, m = q_end - q_start, r_end - r_start
+    if n == 0 or m == 0:
+        return IMPOSSIBLE
+    if library is not None:
+        match = np.ascontiguousarray(model.match)
+        if transitions is None:
+            transitions = np.asarray(model.transitions)
+        return library.forward(encoded[q_start:q_end], n, match, match.shape[1],
+                               r_start, m, transitions, model.insertion) + model.finish
+
+    # At a consumed-prefix coordinate, all predecessors are on the preceding
+    # two antidiagonals. Use the reference coordinate as the buffer index.
+    trans = np.asarray(model.transitions)
+    older, previous, current = np.full((3, 3, m + 2), IMPOSSIBLE)
+    first, last = 1, 0
+    for q, r in _diagonals(n, m):
+        current[:, first:last + 1] = IMPOSSIBLE
+        lo, hi = r[-1], r[0]
+        incoming = older[:, r - 1] + trans[:, M, None]
+        to_match = np.logaddexp2.reduce(incoming, axis=0)
+        if q[0] == r[0] == 1:
+            to_match[0] = 0.0
+        current[M, r] = to_match + model.match[encoded[q_start + q - 1], r_start + r - 1]
+        current[I, r] = model.insertion + np.logaddexp2(
+            previous[M, r] + trans[M, I], previous[I, r] + trans[I, I],
+        )
+        current[D, r] = np.logaddexp2(
+            previous[M, r - 1] + trans[M, D], previous[D, r - 1] + trans[D, D],
+        )
+        # Reset the old third buffer when it is next reused.
+        older, previous, current = previous, current, older
+        first, last = max(1, lo - 3), min(m, hi + 3)
+    return float(previous[M, m]) + model.finish
 
 
 @dataclass(frozen=True)

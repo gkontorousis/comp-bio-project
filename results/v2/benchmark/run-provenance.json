@@ -1,0 +1,53 @@
+{
+  "base_git_revision": "a71da4dbe8e51ac0451a4b491c95ea74c21d35e3",
+  "source_sha256": {
+    "configs/pilot.json": "8698829f7c7838df8c602768b00aabd5594daad1024f6ff2c2c7ed477de14fb2",
+    "docs/v2-plan.md": "0deea2305f9f26afbe24879c4b3041f4a58b450c58040c2f0ed09e6029b1fe14",
+    "src/probalign/__init__.py": "53eccc1a2950ba6fe816984107b2810430abce0ca1a89cc18221bc981eb951f7",
+    "src/probalign/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "src/probalign/_kernels.py": "c93abe2657d9b07afa860821f834e9c2a94aea581b4e4bf31bc4b8bc806f5519",
+    "src/probalign/benchmark.py": "f68d48eae2163e71ccd10ead98a357aa41ea211a90a8fac8b9c12995b00fa287",
+    "src/probalign/blast.py": "3ce0730cfe91c04d577fbe404332329f42d12c72bba5efdeb4260da637b18d94",
+    "src/probalign/candidates.py": "3b07511eb11231c091230645b5996bb1ab451bab2a8119899f7fa7d59a542356",
+    "src/probalign/cli.py": "cef3054a67e5c9e8711779085f78458c2f68ad3d253123cb936c25c53aa82e29",
+    "src/probalign/config.py": "89148bf68948c6f51c387f93868527641619e352424c78f9ff74a13d5027eccd",
+    "src/probalign/dp.py": "4fdd1ad28d334110dcb1a9dfe8deaf36b8f4f11461f10ab5a889821092c8d7c4",
+    "src/probalign/evaluate.py": "a5f19a46446dcef247211c2ba24f4d33891feeac6fe15b4fad066976e0b57372",
+    "src/probalign/hits.py": "3ab03e798ee2bc365e609ad3da402f463735a099bea4152679cb45b07613492c",
+    "src/probalign/index.py": "adf30d6560432853269599d2a6563aa93b1ec37108c42b81f0c9dd522616b13e",
+    "src/probalign/io.py": "e8bd71defbee8e72f8ccdd6e2ae96dbab8f7bf85d98096cdf3019368af3a95a4",
+    "src/probalign/model.py": "5e1bc7ea2e09882bd2b0b57078f68dcb4bfa9b2e69e5bbee672e327bf46dd195",
+    "src/probalign/search.py": "4977855311b4b5fd86509f2a70586cb104345774427de56188b696e7b64733e4",
+    "src/probalign/simulate.py": "8178c17c83058c03ae3007c03a48e6ee26caf86258654c624dda86ef293dc8de",
+    "src/probalign/_kernels.cpp": "0ffa3d1f9b9ac8ea6951a39d1de899e13c78ddc12ffcc63bc3a2dcc371d2c116"
+  },
+  "compiled_kernel_sha256": "3025532d210a1bbaa19d2a69d5bafb26824ee8c8a595f7d50e2de7d0c127ef1c",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "compile_command": [
+    "clang++",
+    "-O3",
+    "-std=c++17",
+    "-shared",
+    "-fPIC",
+    "src/probalign/_kernels.cpp",
+    "-o",
+    "cache/native/kernels-v2.dylib"
+  ],
+  "search_environment": {
+    "PROBALIGN_KERNELS": "cache/native/kernels-v2.dylib",
+    "PYTHONPATH": "src"
+  },
+  "benchmark_command": [
+    ".venv/bin/python",
+    "-m",
+    "probalign",
+    "benchmark",
+    "--output",
+    "results/v2-benchmark",
+    "--blast-bin",
+    "cache/tools/ncbi-blast-2.17.0+/bin",
+    "--workers",
+    "5"
+  ],
+  "platform": "macOS-26.5-arm64-arm-64bit"
+}

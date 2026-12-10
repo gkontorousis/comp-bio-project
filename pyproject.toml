@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "probalign"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Seed-and-extend local DNA alignment against a probabilistic reference"
 requires-python = ">=3.9"
 dependencies = ["numpy>=1.21"]
@@ -14,3 +14,6 @@ probalign = "probalign.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "probalign.__version__"}

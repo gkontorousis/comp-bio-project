@@ -1,0 +1,246 @@
+{
+  "identity_definition": "Fraction of simulator true paired coordinates with equal query and MAP nucleotides.",
+  "exact_word_definition": "All overlapping 11-mers with exact equality and contiguous true pairs in both sequences before filtering or masking.",
+  "reciprocal_overlap_definition": "At least 75% of both the source and the reported reference intervals overlap.",
+  "low_confidence_stress": {
+    "5000": {
+      "queries": 20,
+      "per_query": [
+        {
+          "query_id": "test-5000-low-stress-01",
+          "true_pair_identity": 0.8272315919374743,
+          "true_exact_11mers": 545,
+          "blast_top1_pair_recall": 0.9693541752365282
+        },
+        {
+          "query_id": "test-5000-low-stress-02",
+          "true_pair_identity": 0.8335050484236555,
+          "true_exact_11mers": 575,
+          "blast_top1_pair_recall": 0.9627034823820317
+        },
+        {
+          "query_id": "test-5000-low-stress-03",
+          "true_pair_identity": 0.8319570602807597,
+          "true_exact_11mers": 589,
+          "blast_top1_pair_recall": 0.9750206440957886
+        },
+        {
+          "query_id": "test-5000-low-stress-04",
+          "true_pair_identity": 0.8261226163625179,
+          "true_exact_11mers": 650,
+          "blast_top1_pair_recall": 0.9329505843756407
+        },
+        {
+          "query_id": "test-5000-low-stress-05",
+          "true_pair_identity": 0.8273307264869315,
+          "true_exact_11mers": 566,
+          "blast_top1_pair_recall": 0.9639843589215888
+        },
+        {
+          "query_id": "test-5000-low-stress-06",
+          "true_pair_identity": 0.82672147995889,
+          "true_exact_11mers": 613,
+          "blast_top1_pair_recall": 0.9730729701952724
+        },
+        {
+          "query_id": "test-5000-low-stress-07",
+          "true_pair_identity": 0.8232365145228215,
+          "true_exact_11mers": 503,
+          "blast_top1_pair_recall": 0.9684647302904564
+        },
+        {
+          "query_id": "test-5000-low-stress-08",
+          "true_pair_identity": 0.8131868131868132,
+          "true_exact_11mers": 436,
+          "blast_top1_pair_recall": 0.965788928053079
+        },
+        {
+          "query_id": "test-5000-low-stress-09",
+          "true_pair_identity": 0.810576327205123,
+          "true_exact_11mers": 455,
+          "blast_top1_pair_recall": 0.9692212352819666
+        },
+        {
+          "query_id": "test-5000-low-stress-10",
+          "true_pair_identity": 0.8326783867631851,
+          "true_exact_11mers": 599,
+          "blast_top1_pair_recall": 0.9695966907962772
+        },
+        {
+          "query_id": "test-5000-low-stress-11",
+          "true_pair_identity": 0.8172997522708505,
+          "true_exact_11mers": 479,
+          "blast_top1_pair_recall": 0.9741948802642444
+        },
+        {
+          "query_id": "test-5000-low-stress-12",
+          "true_pair_identity": 0.838168255283879,
+          "true_exact_11mers": 658,
+          "blast_top1_pair_recall": 0.9608371322005802
+        },
+        {
+          "query_id": "test-5000-low-stress-13",
+          "true_pair_identity": 0.8304177814365096,
+          "true_exact_11mers": 503,
+          "blast_top1_pair_recall": 0.9823008849557522
+        },
+        {
+          "query_id": "test-5000-low-stress-14",
+          "true_pair_identity": 0.7920894595154276,
+          "true_exact_11mers": 375,
+          "blast_top1_pair_recall": 0.9521640091116174
+        },
+        {
+          "query_id": "test-5000-low-stress-15",
+          "true_pair_identity": 0.8341183698545975,
+          "true_exact_11mers": 537,
+          "blast_top1_pair_recall": 0.9754249436821626
+        },
+        {
+          "query_id": "test-5000-low-stress-16",
+          "true_pair_identity": 0.8161323681489142,
+          "true_exact_11mers": 389,
+          "blast_top1_pair_recall": 0.9656670113753878
+        },
+        {
+          "query_id": "test-5000-low-stress-17",
+          "true_pair_identity": 0.8272466146901929,
+          "true_exact_11mers": 560,
+          "blast_top1_pair_recall": 0.9741485432909315
+        },
+        {
+          "query_id": "test-5000-low-stress-18",
+          "true_pair_identity": 0.7926002055498458,
+          "true_exact_11mers": 337,
+          "blast_top1_pair_recall": 0.9593011305241521
+        },
+        {
+          "query_id": "test-5000-low-stress-19",
+          "true_pair_identity": 0.8349534643226474,
+          "true_exact_11mers": 539,
+          "blast_top1_pair_recall": 0.9735263702171665
+        },
+        {
+          "query_id": "test-5000-low-stress-20",
+          "true_pair_identity": 0.8269662921348314,
+          "true_exact_11mers": 573,
+          "blast_top1_pair_recall": 0.965270684371808
+        }
+      ],
+      "median_true_pair_identity": 0.8270989420361529,
+      "median_true_exact_11mers": 542.0,
+      "median_blast_top1_pair_recall": 0.9688429827862115
+    },
+    "10000": {
+      "queries": 8,
+      "per_query": [
+        {
+          "query_id": "test-10000-low-stress-01",
+          "true_pair_identity": 0.8309916931596759,
+          "true_exact_11mers": 1148,
+          "blast_top1_pair_recall": 0.976002461286022
+        },
+        {
+          "query_id": "test-10000-low-stress-02",
+          "true_pair_identity": 0.8334534225424601,
+          "true_exact_11mers": 1306,
+          "blast_top1_pair_recall": 0.9711785898095728
+        },
+        {
+          "query_id": "test-10000-low-stress-03",
+          "true_pair_identity": 0.8150271266250384,
+          "true_exact_11mers": 1064,
+          "blast_top1_pair_recall": 0.9743064796806223
+        },
+        {
+          "query_id": "test-10000-low-stress-04",
+          "true_pair_identity": 0.8286511051435653,
+          "true_exact_11mers": 996,
+          "blast_top1_pair_recall": 0.9735591819871927
+        },
+        {
+          "query_id": "test-10000-low-stress-05",
+          "true_pair_identity": 0.8235775685632419,
+          "true_exact_11mers": 1021,
+          "blast_top1_pair_recall": 0.9658207122390503
+        },
+        {
+          "query_id": "test-10000-low-stress-06",
+          "true_pair_identity": 0.8078544258250231,
+          "true_exact_11mers": 787,
+          "blast_top1_pair_recall": 0.9739899249511669
+        },
+        {
+          "query_id": "test-10000-low-stress-07",
+          "true_pair_identity": 0.8350483638608768,
+          "true_exact_11mers": 1219,
+          "blast_top1_pair_recall": 0.9743774439185018
+        },
+        {
+          "query_id": "test-10000-low-stress-08",
+          "true_pair_identity": 0.7910080065694929,
+          "true_exact_11mers": 659,
+          "blast_top1_pair_recall": 0.9639704372818723
+        }
+      ],
+      "median_true_pair_identity": 0.8261143368534036,
+      "median_true_exact_11mers": 1042.5,
+      "median_blast_top1_pair_recall": 0.9737745534691797
+    }
+  },
+  "overlap_sensitivity_check": {
+    "original": {
+      "weighted_forward": {
+        "positive_queries": 792,
+        "top1": 559,
+        "top5": 559,
+        "reciprocal_top1": 559,
+        "reciprocal_top5": 559
+      },
+      "weighted_viterbi": {
+        "positive_queries": 792,
+        "top1": 559,
+        "top5": 559,
+        "reciprocal_top1": 559,
+        "reciprocal_top5": 559
+      },
+      "called_forward": {
+        "positive_queries": 792,
+        "top1": 563,
+        "top5": 563,
+        "reciprocal_top1": 563,
+        "reciprocal_top5": 563
+      },
+      "blast": {
+        "positive_queries": 792,
+        "top1": 779,
+        "top5": 780,
+        "reciprocal_top1": 779,
+        "reciprocal_top5": 780
+      }
+    },
+    "tuning": {
+      "original": {
+        "positive_queries": 189,
+        "top1": 138,
+        "top5": 138,
+        "reciprocal_top1": 138,
+        "reciprocal_top5": 138
+      },
+      "tuned": {
+        "positive_queries": 189,
+        "top1": 165,
+        "top5": 165,
+        "reciprocal_top1": 165,
+        "reciprocal_top5": 165
+      },
+      "blast": {
+        "positive_queries": 189,
+        "top1": 187,
+        "top5": 187,
+        "reciprocal_top1": 187,
+        "reciprocal_top5": 187
+      }
+    }
+  }
+}

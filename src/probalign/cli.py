@@ -6,9 +6,12 @@ import argparse
 import csv
 import json
 import sys
+import tempfile
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 
+from . import EXPERIMENT_VERSION, __version__
 from .benchmark import run_benchmark
 from .config import Configuration
 from .evaluate import evaluate, stratify, summarize
@@ -18,6 +21,7 @@ from .search import Searcher
 from .simulate import generate_benchmark
 
 _DEFAULT_CONFIG = Path("configs/pilot.json")
+_RESULTS_ROOT = Path("results") / EXPERIMENT_VERSION / "runs"
 
 
 def _configured(subparsers, command: str, help_text: str):
@@ -28,13 +32,14 @@ def _configured(subparsers, command: str, help_text: str):
 
 def _arguments(argv=None):
     parser = argparse.ArgumentParser(prog="probalign", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     build = _configured(commands, "index", "build a reusable reference word index")
     build.add_argument("--mode", choices=("weighted", "conventional"), default="weighted")
     build.add_argument("--profile", action="store_true", help="estimate weighted index counts without saving")
     search = _configured(commands, "search", "align FASTA queries against the reference")
     search.add_argument("--queries", type=Path, required=True)
-    search.add_argument("--output", type=Path, required=True)
+    search.add_argument("--output", type=Path, help=f"JSONL path (default: a new directory under {_RESULTS_ROOT})")
     search.add_argument("--tsv", type=Path)
     search.add_argument("--seed-mode", choices=("weighted", "conventional"), default="weighted")
     search.add_argument("--scoring", choices=("probabilistic", "map"), default="probabilistic")
@@ -42,23 +47,31 @@ def _arguments(argv=None):
     search.add_argument("--rho", type=float)
     search.add_argument("--report-cutoff", type=float)
     search.add_argument("--aligned-strings", action="store_true")
-    search.add_argument("--forward", action="store_true", help="score the reported fixed intervals with Forward")
+    search.add_argument("--forward", action="store_true", help=argparse.SUPPRESS)
+    search.add_argument("--rank", choices=("forward", "viterbi"), default="forward")
     simulate = _configured(commands, "simulate", "write reproducible FASTA queries and ground truth")
-    simulate.add_argument("--output", type=Path, required=True)
+    simulate.add_argument("--output", type=Path, help=f"output directory (default: a new directory under {_RESULTS_ROOT})")
     metrics = commands.add_parser("evaluate", help="score a JSONL search result against known truth")
     metrics.add_argument("--truth", type=Path, required=True)
     metrics.add_argument("--hits", type=Path, required=True)
     metrics.add_argument("--output", type=Path)
-    benchmark = _configured(commands, "benchmark", "run the development sweep and held-out tests")
-    benchmark.add_argument("--output", type=Path, required=True)
+    benchmark = _configured(commands, "benchmark", "run the V2 development pilot, calibration, and held-out tests")
+    benchmark.add_argument("--output", type=Path, help=f"output directory (default: a new directory under {_RESULTS_ROOT})")
     benchmark.add_argument("--blast-bin", type=Path, help="directory containing blastn and makeblastdb")
     benchmark.add_argument("--skip-blast", action="store_true")
-    benchmark.add_argument("--quick", action="store_true", help="small smoke benchmark without threshold sweeps")
+    benchmark.add_argument("--workers", type=int, default=1)
+    benchmark.add_argument("--quick", action="store_true", help="smaller smoke benchmark covering the configured spans")
     return parser.parse_args(argv)
 
 
 def _show(value):
     print(json.dumps(value, allow_nan=False, indent=2))
+
+
+def _new_run_directory(command: str) -> Path:
+    _RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return Path(tempfile.mkdtemp(prefix=f"{command}-{timestamp}-", dir=_RESULTS_ROOT))
 
 
 def _from_config(config, reference, mode):
@@ -98,10 +111,12 @@ def _run(args):
 
     config = Configuration.load(args.config)
     if args.command == "benchmark":
-        summary = run_benchmark(config, args.output, quick=args.quick, blast_bin=args.blast_bin,
-                                skip_blast=args.skip_blast)
+        command = "benchmark-quick" if args.quick else "benchmark"
+        output = args.output if args.output is not None else _new_run_directory(command)
+        summary = run_benchmark(config, output, quick=args.quick, blast_bin=args.blast_bin,
+                                skip_blast=args.skip_blast, workers=args.workers)
         _show({
-            "summary": str(args.output / "summary.json"), "blast": summary["blast"]["status"],
+            "summary": str(output / "summary.json"), "blast": summary["blast"]["status"],
             "test_top1": {method: results["top1_recovery"] for method, results in summary["test"].items()},
         })
         return
@@ -116,9 +131,13 @@ def _run(args):
             index, path = _from_config(config, reference, args.mode)
             _show({"path": str(path), **index.metadata})
     elif args.command == "simulate":
-        info = generate_benchmark(reference, config.model, config.simulation, args.output,
+        output = args.output if args.output is not None else _new_run_directory("simulate")
+        info = generate_benchmark(reference, config.model, config.simulation, output,
                                   diagnostic_min_length=config.search.word_length)
-        _show(info["query_counts"])
+        if args.output is None:
+            _show({"output": str(output), "query_counts": info["query_counts"]})
+        else:
+            _show(info["query_counts"])
     elif args.command == "search":
         changes = {}
         for cli_name, name in (
@@ -131,14 +150,17 @@ def _run(args):
         queries = list(read_fasta(args.queries))
         index, _ = _from_config(config, reference, args.seed_mode)
         engine = Searcher(reference, index, params, config.model, args.scoring)
-        if args.tsv is not None and args.tsv.resolve() == args.output.resolve():
+        output = args.output if args.output is not None else _new_run_directory("search") / "hits.jsonl"
+        if args.tsv is not None and args.tsv.resolve() == output.resolve():
             raise ValueError("JSONL and TSV outputs must have distinct paths")
-        write_jsonl(args.output, (
+        write_jsonl(output, (
             engine.align(identifier, sequence, include_strings=args.aligned_strings,
-                         include_forward=args.forward) for identifier, sequence in queries
+                         include_forward=args.rank == "forward" or args.forward) for identifier, sequence in queries
         ))
         if args.tsv is not None:
-            _write_tsv(args.tsv, read_jsonl(args.output))
+            _write_tsv(args.tsv, read_jsonl(output))
+        if args.output is None:
+            _show({"output": str(output)})
 
 
 def main(argv=None):

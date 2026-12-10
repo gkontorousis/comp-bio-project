@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .dp import Alignment
 from .hits import rank_hits, render_hit
-from .io import Reference, read_fasta, reverse_complement, write_fasta
+from .io import Reference, read_fasta, write_fasta
 
 _FIELDS = ("qseqid qstart qend sstart send sstrand bitscore evalue btop")
 _BTOP = re.compile(r"\d+|[ACGT-]{2}")
@@ -44,11 +44,13 @@ def make_map_database(reference: Reference, output: Path, executables) -> dict:
     path = output / "reference-map"
     started = time.perf_counter()
     write_fasta(fasta, (("ancestral-reference", reference.map_sequence()),))
-    _run(makeblastdb, "-in", fasta, "-out", path, "-dbtype", "nucl", "-blastdb_version", "4")
+    command = [makeblastdb, "-in", str(fasta), "-out", str(path), "-dbtype", "nucl",
+               "-blastdb_version", "4"]
+    _run(*command)
     return {
         "database": str(path), "preparation_seconds": time.perf_counter() - started,
         "version": _run(blastn, "-version").splitlines()[0], "task": "blastn",
-        "evalue_ceiling": 10_000, "threads": 1,
+        "evalue_ceiling": 10_000, "threads": 1, "database_command": command, "search_commands": [],
     }
 
 
@@ -77,31 +79,24 @@ def search_map_database(
     queries = dict(read_fasta(query_fasta))
     blastn, _ = executables
     started = time.perf_counter()
-    _run(
+    command = [
         blastn, "-task", database["task"], "-db", database["database"], "-query", query_fasta,
-        "-strand", "both", "-evalue", database["evalue_ceiling"],
+        "-strand", "plus", "-evalue", database["evalue_ceiling"],
         "-num_threads", database["threads"], "-outfmt", f"6 {_FIELDS}", "-out", output,
-    )
+    ]
+    database["search_commands"].append(list(map(str, command)))
+    _run(*command)
     seconds = time.perf_counter() - started
     by_query = {identifier: [] for identifier in queries}
     with output.open(encoding="utf-8") as handle:
         for line in handle:
             identifier, q1, q2, s1, s2, sstrand, bits, evalue, btop = line.split()
             q1, q2, s1, s2 = map(int, (q1, q2, s1, s2))
-            query_forward = q1 <= q2
-            reference_forward = sstrand == "plus"
-            strand = "+" if query_forward == reference_forward else "-"
+            if q1 > q2 or s1 > s2 or sstrand != "plus":
+                continue
             query = queries[identifier]
-            start, end = min(q1, q2) - 1, max(q1, q2)
-            ops = btop_operations(btop)
-            if strand == "-":
-                query = reverse_complement(query)
-                start, end = len(query) - end, len(query) - start
-            alignment = Alignment(
-                start, end, min(s1, s2) - 1, max(s1, s2), float(bits),
-                ops if reference_forward else ops[::-1],
-            )
-            hit = render_hit(alignment, query, reference.called, strand, score_key=SCORE_KEY)
+            alignment = Alignment(q1 - 1, q2, s1 - 1, s2, float(bits), btop_operations(btop))
+            hit = render_hit(alignment, query, reference.called, "+", score_key=SCORE_KEY)
             hit["blast_evalue"] = float(evalue)
             by_query[identifier].append(hit)
     return [

@@ -6,21 +6,24 @@
     "lengths": [11],
     "build_rho": 0.75
   },
+  "model": {
+    "r": 0.99
+  },
   "search": {
     "word_length": 11,
-    "seed_rho": 0.80,
-    "x_u": 8,
-    "t_u": 12,
-    "x_g": 12,
+    "seed_rho": 0.75,
+    "x_u": 12,
+    "t_u": 16,
+    "x_g": 16,
     "report_cutoff": 0
   },
   "simulation": {
     "seed": 561,
-    "block_size": 10000,
-    "spans": [50, 100, 200],
+    "block_size": 20000,
+    "spans": [100, 500, 1000, 5000, 10000],
     "development_per_group": 10,
     "test_per_group": 20,
     "controls_per_span": 200,
-    "diagnostic_queries": 24
+    "diagnostic_queries": 0
   }
 }

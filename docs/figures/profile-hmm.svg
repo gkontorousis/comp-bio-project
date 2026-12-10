@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 616 239" width="616" height="239" role="img" aria-labelledby="title desc">
+  <title id="title">DNA profile HMM across successive reference positions</title>
+  <desc id="desc">Three successive columns show match squares, insertion diamonds, and deletion circles. Ellipses on both sides indicate more columns. Each insertion can loop or advance to the next match. Each deletion can advance to the next deletion or the next match, including beyond the displayed columns. The teal arrows connect Begin to each visible match state and each visible match state to End. The same connections apply to eligible match states in the omitted columns.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#273444"/>
+    </marker>
+    <marker id="continuation-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#637588"/>
+    </marker>
+    <marker id="local-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#116979"/>
+    </marker>
+    <g id="column" stroke="#273444" stroke-width="1.3">
+      <g fill="none" stroke-width="1.45" marker-end="url(#arrow)">
+        <path d="M0 90V62"/>
+        <path d="M-10 33C-32 15 -10 2 5 9C17 13 18 24 10 33"/>
+      </g>
+      <path d="M0 24L19 43L0 62L-19 43Z" fill="#fff"/>
+      <rect x="-25" y="90" width="50" height="28" fill="#edf4fa"/>
+      <circle cy="162" r="18" fill="#fff"/>
+    </g>
+    <g id="advance" fill="none" stroke="#273444" stroke-width="1.45" marker-end="url(#arrow)">
+      <path d="M25 104H151"/>
+      <path d="M18 46L151 94"/>
+      <path d="M25 113L160 154"/>
+      <path d="M18 162H158"/>
+      <path d="M17 155L151 114" stroke="#fff" stroke-width="5" marker-end="none"/>
+      <path d="M17 155L151 114"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="614" height="237" rx="8" fill="#fff" stroke="#dbe2e8"/>
+  <g fill="none" stroke="#116979" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M72 23H428"/>
+    <path d="M148 223H544" marker-end="url(#local-arrow)"/>
+    <g transform="translate(0 26)" marker-end="url(#local-arrow)">
+      <path d="M76 -3V72L102 78V90"/>
+      <path d="M252 -3V72L278 78V90"/>
+      <path d="M428 -3V72L454 78V90"/>
+      <path d="M130 118L148 130V197"/>
+      <path d="M306 118L324 130V197"/>
+      <path d="M482 118L500 130V197"/>
+    </g>
+  </g>
+  <g fill="#fff" stroke="#116979" stroke-width="1.3">
+    <rect x="12" y="11" width="60" height="24" rx="12"/>
+    <rect x="544" y="211" width="60" height="24" rx="12"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="14" text-anchor="middle" fill="#116979">
+    <text x="42" y="28">Begin</text>
+    <text x="574" y="228">End</text>
+    <text x="520" y="216" font-size="13">ω</text>
+  </g>
+  <g transform="translate(0 26)">
+    <g fill="none" stroke="#637588" stroke-width="1.45" stroke-dasharray="3 3" marker-end="url(#continuation-arrow)">
+      <path d="M36 104H87"/>
+      <path d="M36 48L87 94"/>
+      <path d="M36 114L96 154"/>
+      <path d="M36 162H94"/>
+      <path d="M489 104H572"/>
+      <path d="M482 46L572 94"/>
+      <path d="M489 113L572 154"/>
+      <path d="M482 162H572"/>
+      <path d="M36 155L87 114M481 155L572 114" stroke="#fff" stroke-width="5" stroke-dasharray="none" marker-end="none"/>
+      <path d="M36 155L87 114"/>
+      <path d="M481 155L572 114"/>
+    </g>
+    <use href="#advance" x="112"/>
+    <use href="#advance" x="288"/>
+    <use href="#column" x="112"/>
+    <use href="#column" x="288"/>
+    <use href="#column" x="464"/>
+    <g font-family="Arial, sans-serif" text-anchor="middle" fill="#162331">
+      <g font-size="15">
+        <text x="112" y="48">I<tspan font-size="11" dy="4">j</tspan></text>
+        <text x="288" y="48">I<tspan font-size="11" dy="4">j+1</tspan></text>
+        <text x="464" y="48">I<tspan font-size="11" dy="4">j+2</tspan></text>
+        <text x="112" y="108">M<tspan font-size="11" dy="4">j</tspan></text>
+        <text x="288" y="108">M<tspan font-size="11" dy="4">j+1</tspan></text>
+        <text x="464" y="108">M<tspan font-size="11" dy="4">j+2</tspan></text>
+        <text x="112" y="166">D<tspan font-size="11" dy="4">j</tspan></text>
+        <text x="288" y="166">D<tspan font-size="11" dy="4">j+1</tspan></text>
+        <text x="464" y="166">D<tspan font-size="11" dy="4">j+2</tspan></text>
+      </g>
+      <g font-size="13">
+        <text x="128" y="78">α<tspan font-size="9" dy="3">I</tspan></text>
+        <text x="144" y="19">β<tspan font-size="9" dy="3">I</tspan></text>
+        <text x="200" y="59">1 − β<tspan font-size="9" dy="3">I</tspan></text>
+        <text x="200" y="96">a<tspan font-size="9" dy="3">MM</tspan></text>
+        <text x="173" y="122">α<tspan font-size="9" dy="3">D</tspan></text>
+        <text x="221" y="157">1 − β<tspan font-size="9" dy="3">D</tspan></text>
+        <text x="200" y="178">β<tspan font-size="9" dy="3">D</tspan></text>
+      </g>
+      <g font-size="23" fill="#637588">
+        <text x="24" y="51">⋯</text>
+        <text x="24" y="112">⋯</text>
+        <text x="24" y="170">⋯</text>
+        <text x="590" y="51">⋯</text>
+        <text x="590" y="112">⋯</text>
+        <text x="590" y="170">⋯</text>
+      </g>
+    </g>
+  </g>
+</svg>

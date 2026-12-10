@@ -1,9 +1,9 @@
-"""Evaluation against recorded query-to-reference pairs."""
+"""Evaluate locus recovery and recorded query-to-reference pairs."""
 
 from __future__ import annotations
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 
@@ -40,13 +40,23 @@ def _correct_pairs(hit, strand, true_pairs):
     return correct, len(pairs)
 
 
+def recovers_locus(truth: dict, hit: dict) -> bool:
+    if hit["strand"] != truth["strand"]:
+        return False
+    start, end = truth["source_start"], truth["source_end"]
+    overlap = max(0, min(end, hit["reference_end"]) - max(start, hit["reference_start"]))
+    return 4 * overlap >= 3 * (end - start)
+
+
 def per_query(truth: dict, result: dict) -> dict:
     complete = result["status"] == "complete"
     hits = result["hits"] if complete else []
     positive = truth["kind"] == "positive"
     row = {
         "query_id": truth["query_id"], "kind": truth["kind"], "complete": complete,
-        "reported": bool(hits), "source_block": truth.get("source_block"),
+        "reported": bool(hits), "reported_hits": len(hits), "source_block": truth.get("source_block"),
+        "stop_reason": result.get("stop_reason"), "forward_ms": result.get("forward_ms"),
+        "peak_rss_bytes": result.get("peak_rss_bytes"),
         "source_span": truth.get("source_span"), "confidence_group": truth.get("confidence_group"),
         "noise": truth.get("noise"), "search_ms": result.get("search_ms"),
         **result.get("counts", {}),
@@ -54,13 +64,12 @@ def per_query(truth: dict, result: dict) -> dict:
     if not positive:
         return row
     true_pairs = {(q, r) for q, r in enumerate(truth["query_to_reference"]) if r is not None}
-    matches = [_correct_pairs(hit, truth["strand"], true_pairs) for hit in hits[:5]]
-    recovered = [correct * 2 >= len(true_pairs) for correct, _ in matches]
-    correct, proposed = matches[0] if matches else (0, 0)
+    recovered = [recovers_locus(truth, hit) for hit in hits[:5]]
+    correct, proposed = _correct_pairs(hits[0], truth["strand"], true_pairs) if hits else (0, 0)
     return {
         **row, "top1": bool(recovered and recovered[0]), "top5": any(recovered),
-        "pair_precision": correct / proposed if proposed else 0.0,
-        "pair_recall": correct / len(true_pairs),
+        "pair_precision": correct / proposed if proposed else None,
+        "pair_recall": correct / len(true_pairs) if hits and true_pairs else None,
         "query_coverage": hits[0]["query_coverage"] if hits else 0.0,
         "seed_on_truth": result.get("seed_on_truth"), "anchor_on_truth": result.get("anchor_on_truth"),
     }
@@ -89,7 +98,7 @@ def evaluate(truth_records, results) -> list[dict]:
 
 def reporting_cutoff(
     truth_records, results, *, score_key: str = "viterbi_log_odds_bits", rate: float = 0.01,
-) -> float:
+) -> float | None:
     # Compare per-query maxima, since a negative query with many hits counts once.
     controls = {row["query_id"] for row in truth_records if row["kind"] == "negative"}
     negatives = [r for r in results if r["query_id"] in controls and r["status"] == "complete"]
@@ -97,15 +106,15 @@ def reporting_cutoff(
         raise ValueError("reporting cutoff calibration needs completed unrelated controls")
     allowed = math.floor(rate * len(negatives))
     scores = sorted(
-        (r["hits"][0][score_key] for r in negatives if r["hits"]), reverse=True,
+        (max(hit[score_key] for hit in r["hits"]) for r in negatives if r["hits"]), reverse=True,
     )
-    return max(0.0, math.nextafter(scores[allowed], math.inf)) if len(scores) > allowed else 0.0
+    return math.nextafter(scores[allowed], math.inf) if len(scores) > allowed else None
 
 
-def apply_reporting_cutoff(results, cutoff: float, *, score_key: str = "viterbi_log_odds_bits"):
+def apply_reporting_cutoff(results, cutoff: float | None, *, score_key: str = "viterbi_log_odds_bits"):
     return [
         {**result, "reporting_cutoff_applied": cutoff,
-         "hits": [hit for hit in result["hits"] if hit[score_key] >= cutoff]}
+         "hits": [hit for hit in result["hits"] if cutoff is None or hit[score_key] >= cutoff]}
         for result in results
     ]
 
@@ -126,9 +135,15 @@ def summarize(rows) -> dict:
         "completed_negatives": len(completed_negatives),
         "false_hits": sum(row["reported"] for row in completed_negatives),
         "false_hit_rate": _mean(completed_negatives, "reported"),
+        "total_reported_control_hits": sum(row["reported_hits"] for row in completed_negatives),
+        "mean_distinct_reported_control_hits": _mean(completed_negatives, "reported_hits"),
+        "completed_positives": sum(row["complete"] for row in positive),
+        "stop_reasons": dict(sorted(Counter(row["stop_reason"] for row in rows
+                                           if row["stop_reason"]).items())),
         "top1_recoveries": sum(row["top1"] for row in positive),
         "top5_recoveries": sum(row["top5"] for row in positive),
         "top1_recovery": _mean(positive, "top1"), "top5_recovery": _mean(positive, "top5"),
+        "aligned_pair_accuracy_queries": sum(row["pair_recall"] is not None for row in positive),
         "mean_pair_precision": _mean(positive, "pair_precision"),
         "mean_pair_recall": _mean(positive, "pair_recall"),
         "mean_query_coverage": _mean(positive, "query_coverage"),
@@ -138,20 +153,21 @@ def summarize(rows) -> dict:
         "p95_query_ms": float(np.percentile(timings, 95)) if timings else None,
     }
     for field in ("seed_hits", "ungapped_extensions", "ungapped_pairs", "passing_anchors",
-                  "gapped_extensions", "gapped_dp_cells"):
+                  "gapped_extensions", "gapped_dp_cells", "distinct_candidates", "forward_cells", "forward_ms"):
         result[f"mean_{field}"] = _mean(rows, field)
     return result
 
 
 def stratify(rows) -> dict:
-    positive = [row for row in rows if row["kind"] == "positive"]
     strata = {}
-    for field in ("source_span", "noise", "confidence_group"):
+    for fields in (("source_span",), ("noise",), ("confidence_group",),
+                   ("source_span", "noise", "confidence_group")):
         groups = defaultdict(list)
-        for row in positive:
-            if row.get(field) is not None:
-                groups[str(row[field])].append(row)
-        strata[field] = {group: summarize(items) for group, items in groups.items()}
+        for row in rows:
+            values = [row.get(field) for field in fields]
+            if all(value is not None for value in values):
+                groups["/".join(map(str, values))].append(row)
+        strata["/".join(fields)] = {group: summarize(items) for group, items in sorted(groups.items())}
     return strata
 
 
@@ -172,6 +188,6 @@ def paired_recovery(left, right, *, metric: str = "top1", seed: int = 561) -> di
     estimates = differences[resampled].sum(axis=1) / counts[resampled].sum(axis=1)
     return {
         "difference": float(differences.sum() / counts.sum()),
-        "interval_95": np.quantile(estimates, [0.025, 0.975]).tolist(),
+        "interval_95": np.quantile(estimates, [0.025, 0.975]).tolist() if len(blocks) > 1 else None,
         "blocks": len(blocks), "positive_queries": int(counts.sum()),
     }

@@ -1,0 +1,98 @@
+{
+  "baseline": "/Users/georgekontorousis/git/comp-bio-project/results/v2/benchmark",
+  "baseline_thresholds": {
+    "x_u": 12,
+    "t_u": 16,
+    "x_g": 16
+  },
+  "fixed_search_by_span": {
+    "100": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "500": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "1000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "5000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 20000000,
+      "max_dp_cells": 8000000
+    },
+    "10000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 80000000,
+      "max_dp_cells": 16000000
+    }
+  },
+  "workers": 6,
+  "screen_positives": 90,
+  "confirm_positives": 117,
+  "screen_selection": [
+    "completed with a candidate covering at least 75% of source interval",
+    "completion count",
+    "fewer gapped DP cells",
+    "baseline on exact ties"
+  ],
+  "confirmation_selection": [
+    "top-1 locus recovery after calibration",
+    "completion count",
+    "fewer combined gapped and Forward DP cells",
+    "baseline on exact ties"
+  ],
+  "false_hit_target": 0.01,
+  "confirm_controls_per_span": 100,
+  "fresh_heldout_controls_per_span": 200,
+  "fresh_heldout_sampling_seed": 2026121001,
+  "fresh_heldout_loci_per_span_and_confidence": {
+    "up_to_1000": 5,
+    "5000_and_10000": 3
+  }
+}

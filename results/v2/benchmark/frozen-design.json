@@ -1,0 +1,87 @@
+{
+  "search_by_span": {
+    "100": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "500": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "1000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "5000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 20000000,
+      "max_dp_cells": 8000000
+    },
+    "10000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 80000000,
+      "max_dp_cells": 16000000
+    }
+  },
+  "test_positives_per_group": {
+    "100": 20,
+    "500": 20,
+    "1000": 20,
+    "5000": 20,
+    "10000": 8
+  },
+  "positive_time_budget_seconds_per_long_span": 450,
+  "pilot_estimated_seconds_per_positive": {
+    "5000": 1.6805041387722466,
+    "10000": 5.8701693612221995
+  },
+  "feasibility_trials": 5,
+  "operating_point_targets": {
+    "primary": 0.01,
+    "lower_false_hit_target": 0.005,
+    "higher_false_hit_target": 0.02
+  }
+}

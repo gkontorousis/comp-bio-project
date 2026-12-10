@@ -24,16 +24,25 @@ class HMMParameters:
     beta_i: float = 0.30
     beta_d: float = 0.30
     omega: float = 0.01
-    eta: float = 0.01
+    eta: float | None = None
     background: str = "reference"
+    r: float | None = None
 
     def __post_init__(self):
-        for name in ("epsilon", "alpha_i", "alpha_d", "beta_i", "beta_d", "omega", "eta"):
+        for name in ("epsilon", "alpha_i", "alpha_d", "beta_i", "beta_d", "omega"):
             value = getattr(self, name)
             if not 0 <= value <= 1:
                 raise ValueError(f"{name} must be a probability in [0, 1]")
-        if not 0 < self.eta < 1 or self.omega == 0:
-            raise ValueError("eta must be in (0, 1) and omega must be positive")
+        if self.r is None and self.eta is None:
+            object.__setattr__(self, "r", 0.99)
+        if self.r is not None and self.eta is not None:
+            raise ValueError("specify either r or legacy eta")
+        for name in ("r", "eta"):
+            value = getattr(self, name)
+            if value is not None and not 0 < value < 1:
+                raise ValueError(f"{name} must be in (0, 1)")
+        if self.omega == 0:
+            raise ValueError("omega must be positive")
         if self.beta_i == 1 or self.beta_d == 1:
             raise ValueError("gap extension probabilities must be less than 1")
         if self.alpha_i + self.alpha_d + self.omega > 1:
@@ -81,24 +90,31 @@ def scoring_model(
     else:
         raise ValueError("scoring mode must be 'probabilistic' or 'map'")
     emissions = profile * (1 - params.epsilon) + (1 - profile) * (params.epsilon / 3)
-    continuation = math.log2(1 - params.eta)
+    if params.eta is not None:
+        # Legacy null conditions on one initial emission.
+        continuation = math.log2(1 - params.eta)
+        finish = math.log2(params.omega) + continuation - math.log2(params.eta)
+    else:
+        # Eddy's null charges one continuation for every query base.
+        continuation = math.log2(params.r)
+        finish = math.log2(params.omega) - math.log2(1 - params.r)
     with np.errstate(divide="ignore"):
         match = np.ascontiguousarray((np.log2(emissions / background) - continuation).T)
     transitions = tuple(
         tuple(math.log2(prob) if prob else IMPOSSIBLE for prob in row)
         for row in params.transitions()
     )
-    finish = math.log2(params.omega) + continuation - math.log2(params.eta)
     return ScoringModel(match, -continuation, finish, transitions, background)
 
 
 def path_score(
-    query: str, model: ScoringModel, query_start: int, reference_start: int, ops: str,
+    query: str, model: ScoringModel, query_start: int, reference_start: int, ops: str, *, encoded=None,
 ) -> float:
     """Score the reported path independently of the dynamic program."""
     if not ops or ops[0] != "M" or ops[-1] != "M":
         raise ValueError("an alignment path must begin and end in M")
-    encoded = base_codes(query)
+    if encoded is None:
+        encoded = base_codes(query)
     q, r = query_start, reference_start
     terms = [model.finish]
     previous = None

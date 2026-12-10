@@ -1,0 +1,42 @@
+{
+  "search_by_span": {
+    "100": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "500": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 12,
+      "t_u": 16,
+      "x_g": 16,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    }
+  },
+  "test_positives_per_group": {
+    "100": 1,
+    "500": 1
+  },
+  "positive_time_budget_seconds_per_long_span": 450,
+  "pilot_estimated_seconds_per_positive": {},
+  "feasibility_trials": 0,
+  "operating_point_targets": {
+    "primary": 0.01,
+    "lower_false_hit_target": 0.005,
+    "higher_false_hit_target": 0.02
+  }
+}

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 
+from . import EXPERIMENT_VERSION, __version__
 from .io import ALPHABET, Reference, reverse_complement, write_fasta, write_json, write_jsonl
 from .model import D, I, M, HMMParameters, scoring_model
 
@@ -22,12 +24,12 @@ _ALPHABET_BYTES = np.frombuffer(ALPHABET.encode("ascii"), dtype=np.uint8)
 @dataclass(frozen=True)
 class SimulationParameters:
     seed: int = 561
-    block_size: int = 10_000
-    spans: tuple[int, ...] = (50, 100, 200)
+    block_size: int = 20_000
+    spans: tuple[int, ...] = (100, 500, 1000, 5000, 10000)
     development_per_group: int = 10
     test_per_group: int = 20
     controls_per_span: int = 200
-    diagnostic_queries: int = 24
+    diagnostic_queries: int = 0
 
     def __post_init__(self):
         object.__setattr__(self, "spans", tuple(self.spans))
@@ -100,45 +102,83 @@ def _eligible_starts(reference_length, blocks, block_size, span):
 
 def generate_benchmark(
     reference: Reference, hmm: HMMParameters, params: SimulationParameters, output: Path,
-    *, diagnostic_min_length: int = 11,
+    *, diagnostic_min_length: int = 11, split_names=("development", "test"),
+    test_counts_by_span=None, sampling_seed=None, excluded_test_starts=None,
 ) -> dict:
     block_count = (len(reference.called) + params.block_size - 1) // params.block_size
     if block_count < 3:
         raise ValueError("simulation needs at least three source blocks")
-    order = np.random.default_rng(params.seed).permutation(block_count)
+    order = list(range(block_count))
+    random.Random(params.seed).shuffle(order)
     boundary = block_count // 3
     blocks = {"development": order[:boundary], "test": order[boundary:]}
-    rng = np.random.default_rng(np.random.SeedSequence([params.seed, 1]))
-    prefix = np.concatenate(([0.0], np.cumsum(reference.confidence)))
+    sampling_seed = params.seed if sampling_seed is None else sampling_seed
+    rng = np.random.default_rng(np.random.SeedSequence([sampling_seed, 1]))
+    prefix = np.concatenate(([0.0], np.cumsum(reference.confidence, dtype=np.longdouble)))
     background = scoring_model(reference, hmm).background
-    positive = {split: [] for split in blocks}
-    terciles = {}
+    positive = {split: [] for split in split_names}
+    terciles, confidence_profile = {}, {}
 
     for span in params.spans:
         starts = {
             split: _eligible_starts(len(reference.called), ids, params.block_size, span)
             for split, ids in blocks.items()
         }
-        means = {split: (prefix[pool + span] - prefix[pool]) / span for split, pool in starts.items()}
-        cuts = np.quantile(means["development"], [1 / 3, 2 / 3])
+        means = {
+            split: np.round((prefix[pool + span] - prefix[pool]) / span, 12).astype(float)
+            for split, pool in starts.items()
+        }
+        sorted_dev = np.sort(means["development"])
+        if not len(sorted_dev):
+            raise ValueError(f"no development windows for span {span}")
+        last = len(sorted_dev) - 1
+        cuts = sorted_dev[[last // 3, 2 * last // 3]]
         terciles[str(span)] = cuts.tolist()
-        for split, pool in starts.items():
-            count = params.development_per_group if split == "development" else params.test_per_group
+        confidence_profile[str(span)] = {}
+        for split in split_names:
+            pool = starts[split]
+            count = (params.development_per_group if split == "development"
+                     else (test_counts_by_span or {}).get(span, params.test_per_group))
             groups = np.searchsorted(cuts, means[split], side="right")
+            confidence_profile[str(span)][split] = {}
             for group, name in enumerate(_CONFIDENCE):
                 eligible = pool[groups == group]
+                eligible_means = means[split][groups == group]
+                if not len(eligible):
+                    raise ValueError(f"not enough {split} starts for span {span}, confidence {name}")
+                eligible_blocks = eligible // params.block_size
+                eligible_summary = _confidence_summary(eligible_means, eligible_blocks)
+                if split == "test" and excluded_test_starts:
+                    excluded = excluded_test_starts.get(span, ())
+                    eligible = eligible[~np.isin(eligible, list(excluded))]
+                    eligible_blocks = eligible // params.block_size
                 if len(eligible) < count:
                     raise ValueError(f"not enough {split} starts for span {span}, confidence {name}")
+                by_block = {
+                    block: rng.permutation(eligible[eligible_blocks == block]).tolist()
+                    for block in np.unique(eligible_blocks)
+                }
+                selected = []
+                while len(selected) < count:
+                    for block in rng.permutation(list(by_block)):
+                        selected.append(by_block[block].pop())
+                        if not by_block[block]:
+                            del by_block[block]
+                        if len(selected) == count:
+                            break
+                sampled = np.round((prefix[np.asarray(selected) + span] - prefix[selected]) / span,
+                                   12).astype(float)
+                confidence_profile[str(span)][split][name] = {
+                    "eligible": eligible_summary,
+                    "sampled": _confidence_summary(sampled, np.asarray(selected) // params.block_size),
+                }
                 for noise, substitution, indel, gap_length in _NOISE:
-                    selected = rng.choice(eligible, size=count, replace=False)
-                    for ordinal, raw_start in enumerate(selected):
-                        start, seed = int(raw_start), _new_seed(rng)
+                    for ordinal, start in enumerate(selected):
+                        seed = _new_seed(rng)
                         sequence, mapping, ops, latent = _fixed_query(
                             reference, start, span, substitution, indel, gap_length, seed,
                         )
-                        strand = "-" if ordinal % 2 else "+"
-                        if strand == "-":
-                            sequence, mapping = reverse_complement(sequence), mapping[::-1]
+                        strand = "+"
                         identifier = f"{split}-{span}-{name}-{noise}-{ordinal + 1:02d}"
                         positive[split].append((identifier, sequence, {
                             "query_id": identifier, "query_length": len(sequence), "kind": "positive",
@@ -172,13 +212,20 @@ def generate_benchmark(
         reference, hmm, params, blocks["development"], background, output, diagnostic_min_length,
     )
     metadata = {
+        "software_version": __version__, "experiment_version": EXPERIMENT_VERSION,
+        "sampling_seed": sampling_seed,
         "settings": asdict(params), "reference": reference.fingerprints(), "model": asdict(hmm),
-        "blocks": {key: ids.tolist() for key, ids in blocks.items()},
+        "blocks": blocks, "confidence_profile": confidence_profile,
         "development_confidence_terciles": terciles, "query_counts": split_counts,
         "hmm_matched_diagnostic": diagnostic,
     }
     write_json(output / "manifest.json", metadata)
     return metadata
+
+
+def _confidence_summary(means, blocks):
+    return {"count": len(means), "blocks": len(np.unique(blocks)),
+            "quartiles": np.quantile(means, [.25, .5, .75]).tolist()}
 
 
 def _write_set(output, label, records):

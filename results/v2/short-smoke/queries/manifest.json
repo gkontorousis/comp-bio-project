@@ -1,0 +1,349 @@
+{
+  "settings": {
+    "seed": 561,
+    "block_size": 20000,
+    "spans": [
+      100,
+      500
+    ],
+    "development_per_group": 1,
+    "test_per_group": 1,
+    "controls_per_span": 4,
+    "diagnostic_queries": 0
+  },
+  "reference": {
+    "called_sha256": "213eb93c215adcde49d37f58233d5415d32744827efff33939056a6d9ba139a5",
+    "confidence_sha256": "729325866d77823a883232502aa72578dbeede02ef087f9b07c40da538d00a24"
+  },
+  "model": {
+    "epsilon": 0.02,
+    "alpha_i": 0.005,
+    "alpha_d": 0.005,
+    "beta_i": 0.3,
+    "beta_d": 0.3,
+    "omega": 0.01,
+    "eta": null,
+    "background": "reference",
+    "r": 0.99
+  },
+  "blocks": {
+    "development": [
+      20,
+      29,
+      27,
+      10,
+      12,
+      3,
+      4,
+      15,
+      22,
+      2
+    ],
+    "test": [
+      21,
+      25,
+      1,
+      0,
+      8,
+      13,
+      23,
+      14,
+      30,
+      26,
+      11,
+      19,
+      7,
+      24,
+      28,
+      9,
+      17,
+      5,
+      6,
+      16,
+      18
+    ]
+  },
+  "confidence_profile": {
+    "100": {
+      "development": {
+        "low": {
+          "eligible": {
+            "count": 66327,
+            "blocks": 10,
+            "quartiles": [
+              0.8623999999925,
+              0.8916,
+              0.908499999999
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.891499999992,
+              0.891499999992,
+              0.891499999992
+            ]
+          }
+        },
+        "middle": {
+          "eligible": {
+            "count": 66345,
+            "blocks": 10,
+            "quartiles": [
+              0.930399999998,
+              0.939499999999,
+              0.947000000001
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.947799999988,
+              0.947799999988,
+              0.947799999988
+            ]
+          }
+        },
+        "high": {
+          "eligible": {
+            "count": 66338,
+            "blocks": 10,
+            "quartiles": [
+              0.95959999999,
+              0.965400000001,
+              0.972000000001
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.970899999987,
+              0.970899999987,
+              0.970899999987
+            ]
+          }
+        }
+      },
+      "test": {
+        "low": {
+          "eligible": {
+            "count": 137946,
+            "blocks": 21,
+            "quartiles": [
+              0.86179999999925,
+              0.891799999989,
+              0.908699999989
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.908699999991,
+              0.908699999991,
+              0.908699999991
+            ]
+          }
+        },
+        "middle": {
+          "eligible": {
+            "count": 142777,
+            "blocks": 21,
+            "quartiles": [
+              0.93039999999,
+              0.9389,
+              0.946599999989
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.933499999999,
+              0.933499999999,
+              0.933499999999
+            ]
+          }
+        },
+        "high": {
+          "eligible": {
+            "count": 121664,
+            "blocks": 21,
+            "quartiles": [
+              0.95929999999,
+              0.965400000004,
+              0.973
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.961200000002,
+              0.961200000002,
+              0.961200000002
+            ]
+          }
+        }
+      }
+    },
+    "500": {
+      "development": {
+        "low": {
+          "eligible": {
+            "count": 64999,
+            "blocks": 10,
+            "quartiles": [
+              0.877819999992,
+              0.898660000002,
+              0.911599999989
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.891420000001,
+              0.891420000001,
+              0.891420000001
+            ]
+          }
+        },
+        "middle": {
+          "eligible": {
+            "count": 65005,
+            "blocks": 10,
+            "quartiles": [
+              0.92819999999,
+              0.93497999999,
+              0.94127999999
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.93315999999,
+              0.93315999999,
+              0.93315999999
+            ]
+          }
+        },
+        "high": {
+          "eligible": {
+            "count": 65006,
+            "blocks": 10,
+            "quartiles": [
+              0.953079999989,
+              0.9585400000025,
+              0.9648999999965
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.971980000001,
+              0.971980000001,
+              0.971980000001
+            ]
+          }
+        }
+      },
+      "test": {
+        "low": {
+          "eligible": {
+            "count": 141588,
+            "blocks": 21,
+            "quartiles": [
+              0.88069999999975,
+              0.900099999989,
+              0.91127999999
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.902380000001,
+              0.902380000001,
+              0.902380000001
+            ]
+          }
+        },
+        "middle": {
+          "eligible": {
+            "count": 141491,
+            "blocks": 21,
+            "quartiles": [
+              0.92819999999,
+              0.935219999999,
+              0.941560000001
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.942700000002,
+              0.942700000002,
+              0.942700000002
+            ]
+          }
+        },
+        "high": {
+          "eligible": {
+            "count": 110908,
+            "blocks": 18,
+            "quartiles": [
+              0.952280000001,
+              0.957719999999,
+              0.96436
+            ]
+          },
+          "sampled": {
+            "count": 1,
+            "blocks": 1,
+            "quartiles": [
+              0.962920000003,
+              0.962920000003,
+              0.962920000003
+            ]
+          }
+        }
+      }
+    }
+  },
+  "development_confidence_terciles": {
+    "100": [
+      0.920599999989,
+      0.9536
+    ],
+    "500": [
+      0.92021999999,
+      0.94754
+    ]
+  },
+  "query_counts": {
+    "development": {
+      "positive": 18,
+      "negative": 8
+    },
+    "test": {
+      "positive": 18,
+      "negative": 8
+    }
+  },
+  "hmm_matched_diagnostic": {
+    "attempts": 0,
+    "outcomes": {
+      "boundary": 0,
+      "length": 0,
+      "accepted": 0
+    },
+    "acceptance_rate": null
+  }
+}

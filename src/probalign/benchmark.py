@@ -1,294 +1,331 @@
-"""Run the prespecified development sweep and held-out comparisons."""
+"""Run the V2 development pilot, calibration, and held-out comparisons."""
 
 from __future__ import annotations
 
+import math
+import multiprocessing as mp
 import platform
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
 
+from . import EXPERIMENT_VERSION, __version__
+from ._kernels import library
 from .blast import SCORE_KEY, blast_executables, make_map_database, search_map_database
 from .config import Configuration
-from .dp import anchored_viterbi, exact_viterbi
 from .evaluate import (
-    SeedObserver, apply_reporting_cutoff, evaluate, paired_recovery, reporting_cutoff,
-    stratify, summarize,
+    SeedObserver, apply_reporting_cutoff, evaluate, paired_recovery, recovers_locus,
+    reporting_cutoff, stratify, summarize,
 )
-from .hits import render_hit
+from .hits import rank_hits
 from .index import cached_index, peak_rss_bytes, profile_index
-from .io import base_codes, read_fasta, read_jsonl, read_reference, reverse_complement, write_json, write_jsonl
-from .model import scoring_model
-from .search import Searcher
+from .io import read_fasta, read_jsonl, read_reference, write_json, write_jsonl
+from .search import FORWARD_SCORE, VITERBI_SCORE, Searcher
 from .simulate import generate_benchmark
 
+_METHODS = {
+    "weighted_forward": FORWARD_SCORE,
+    "weighted_viterbi": VITERBI_SCORE,
+    "called_forward": FORWARD_SCORE,
+    "map_blast": SCORE_KEY,
+}
+_RATES = {"primary": .01, "lower_false_hit_target": .005, "higher_false_hit_target": .02}
+_LIMIT_FIELDS = {
+    "seed_hit_limit": "max_seed_hits", "ungapped_pair_limit": "max_ungapped_pairs",
+    "dp_cell_limit": "max_dp_cells",
+}
+_PILOT_MAXIMA = {
+    "max_seed_hits": 400_000, "max_ungapped_pairs": 160_000_000, "max_dp_cells": 16_000_000,
+}
+_SEARCHERS = {}
 
-def _search_set(reference, index, params, model_params, queries, truth):
-    searcher = Searcher(reference, index, params, model_params)
-    truth_by_id = {row["query_id"]: row for row in truth}
-    results = []
-    batch_started = time.perf_counter()
-    for identifier, query in queries:
-        row = truth_by_id[identifier]
-        observer = SeedObserver(row, params.word_length) if row["kind"] == "positive" else None
-        started = time.perf_counter()
-        result = searcher.align(identifier, query, observe=observer)
-        result["search_ms"] = (time.perf_counter() - started) * 1000
-        if observer is not None:
-            result.update(seed_on_truth=observer.seed_on_truth, anchor_on_truth=observer.anchor_on_truth)
-        results.append(result)
-    return results, time.perf_counter() - batch_started
+
+def _read_panel(directory, split):
+    queries = dict(read_fasta(directory / f"{split}.fa"))
+    truth = list(read_jsonl(directory / f"{split}.truth.jsonl"))
+    return [(queries[row["query_id"]], row) for row in truth], truth
 
 
-def _tune(reference, index, config, queries, truth, quick):
-    starting = replace(config.search, report_cutoff=0.0)
-    settings = (
-        ("seed_rho", (0.75, 0.80, 0.85)), ("x_u", (4.0, 8.0, 12.0)),
-        ("t_u", (8.0, 12.0, 16.0)), ("x_g", (10.0, 12.0, 16.0)),
+def _rank(result, scoring, params):
+    result = {**result, "configuration": {**result["configuration"], "ranking_score": scoring}}
+    result["hits"] = rank_hits(
+        result["hits"], -math.inf, params.max_hits, params.overlap, score_key=scoring,
     )
+    if scoring == VITERBI_SCORE:
+        result["search_ms"] -= result["forward_ms"]
+        result["forward_ms"] = 0.0
+        result["counts"] = {**result["counts"], "forward_cells": 0}
+        result["timing"] = "shared search time with Forward scoring time subtracted"
+    return result
+
+
+def _search_query(task):
+    mode, params, sequence, truth, include_forward = task
+    engine = _SEARCHERS[mode, params]
+    observer = SeedObserver(truth, params.word_length) if truth["kind"] == "positive" else None
+    started = time.perf_counter()
+    result = engine.align(truth["query_id"], sequence, observe=observer, raw=True,
+                          include_forward=include_forward)
+    result["search_ms"] = (time.perf_counter() - started) * 1000
+    result["peak_rss_bytes"] = peak_rss_bytes()
+    if observer:
+        result.update(seed_on_truth=observer.seed_on_truth, anchor_on_truth=observer.anchor_on_truth)
+        result["best_proposed_locus_coverage"] = max((
+            max(0, min(hit["reference_end"], truth["source_end"])
+                - max(hit["reference_start"], truth["source_start"])) / truth["source_span"]
+            for hit in result["hits"] if hit["strand"] == truth["strand"]
+        ), default=0.0)
+    if not include_forward:
+        return _rank(result, VITERBI_SCORE, params),
+    primary = _rank(result, FORWARD_SCORE, params)
+    return (primary, _rank(result, VITERBI_SCORE, params)) if mode == "weighted" else (primary,)
+
+
+def _search_panel(reference, indexes, limits, model, panel, workers, *, forward=True):
+    # Workers inherit the decoded indexes and read-only score arrays on POSIX.
+    # The single-worker path runs on any platform.
+    prepare = set(limits.values())
+    _SEARCHERS.update({(mode, params): Searcher(reference, index, params, model)
+                       for mode, index in indexes.items() for params in prepare})
+    if len(prepare) > 1:
+        # Span-specific limits do not change emissions. Share their arrays.
+        for mode in indexes:
+            common = _SEARCHERS[mode, next(iter(prepare))]
+            for params in prepare:
+                _SEARCHERS[mode, params].model = common.model
+    tasks = [(mode, limits[truth["source_span"]], query, truth, forward)
+             for query, truth in panel for mode in indexes]
+    methods = {}
+    started = time.perf_counter()
+    try:
+        pool = ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("fork")) if workers > 1 else None
+        iterator = pool.map(_search_query, tasks, chunksize=1) if pool else map(_search_query, tasks)
+        try:
+            for number, (task, outcome) in enumerate(zip(tasks, iterator), 1):
+                mode = task[0]
+                names = (("weighted_forward", "weighted_viterbi") if mode == "weighted" else
+                         ("called_forward",)) if forward else (mode,)
+                for name, result in zip(names, outcome):
+                    methods.setdefault(name, []).append(result)
+                if len(tasks) >= 100 and (number % 100 == 0 or number == len(tasks)):
+                    print(f"  {number}/{len(tasks)} searches processed ({time.perf_counter()-started:.0f}s)",
+                          file=sys.stderr, flush=True)
+        finally:
+            if pool:
+                pool.shutdown()
+    finally:
+        _SEARCHERS.clear()
+    return methods, time.perf_counter() - started
+
+
+def _pilot(config, output, reference, indexes, workers):
+    spans = tuple(span for span in config.simulation.spans if span >= 5_000)
+    limits = dict.fromkeys(config.simulation.spans, config.search)
+    if not spans:
+        return limits, [], {}
+    settings = replace(config.simulation, spans=spans, development_per_group=1,
+                       controls_per_span=3, diagnostic_queries=0)
+    generate_benchmark(reference, config.model, settings, output / "queries",
+                       split_names=("development",))
+    panel, truth = _read_panel(output / "queries", "development")
     history = []
-    visited = {}
-
-    def run(params):
-        if params in visited:
-            return visited[params]
-        print(f"Development: rho={params.seed_rho:g}, X_u={params.x_u}, "
-              f"T_u={params.t_u}, X_g={params.x_g}", file=sys.stderr, flush=True)
-        raw, seconds = _search_set(reference, index, params, config.model, queries, truth)
-        cutoff = reporting_cutoff(truth, raw)
-        filtered = apply_reporting_cutoff(raw, cutoff)
-        rows = evaluate(truth, filtered)
-        summary = summarize(rows)
-        summary.update(report_cutoff=cutoff, search_seconds=seconds,
-                       total_gapped_dp_cells=sum(row["gapped_dp_cells"] for row in rows))
-        history.append({"settings": asdict(params), "metrics": summary})
-        print(f"  top-1 {summary['top1_recoveries']}/{summary['positive_queries']}, "
-              f"cells={summary['total_gapped_dp_cells']:,}, {seconds:.1f}s",
-              file=sys.stderr, flush=True)
-        visited[params] = (filtered, summary)
-        return visited[params]
-
-    params = starting
-    results, overview = run(params)
-    for name, values in () if quick else settings:
-        incumbent = params
-        for value in values:
-            candidate = replace(incumbent, **{name: value})
-            trial, metrics = run(candidate)
-            new_rank = metrics["top1_recoveries"], -metrics["total_gapped_dp_cells"]
-            current_rank = overview["top1_recoveries"], -overview["total_gapped_dp_cells"]
-            if new_rank > current_rank:
-                params, results, overview = candidate, trial, metrics
-    return params, results, overview, history
-
-
-def _source_spans(reference, params, queries, truth, mode: str):
-    model = scoring_model(reference, params, mode)
-    query_by_id = dict(queries)
-    results = []
-    for row in truth:
-        identifier = row["query_id"]
-        query = query_by_id[identifier]
-        if row["strand"] == "-":
-            query = reverse_complement(query)
-        start, end = row["source_start"], row["source_end"]
-        alignment = exact_viterbi(query, model.interval(start, end))
-        hits = []
-        if alignment is not None:
-            shifted = replace(alignment, reference_start=alignment.reference_start + start,
-                              reference_end=alignment.reference_end + start)
-            hits.append(render_hit(shifted, query, reference.called, row["strand"]))
-        results.append({"query_id": identifier, "query_length": len(query), "status": "complete",
-                        "stop_reason": None, "hits": hits})
-    return results
+    # Measure candidate generation cheaply while resolving caps, then time the
+    # full primary search once using the selected limits.
+    while True:
+        trial, seconds = _search_panel(reference, indexes, limits, config.model, panel, workers,
+                                       forward=False)
+        next_limits = limits.copy()
+        for results in trial.values():
+            for result, row in zip(results, truth):
+                span, reason = row["source_span"], result["stop_reason"]
+                if reason in _LIMIT_FIELDS:
+                    field = _LIMIT_FIELDS[reason]
+                    value = getattr(limits[span], field)
+                    updated = max(value, min(2 * value, _PILOT_MAXIMA[field]))
+                    next_limits[span] = replace(next_limits[span], **{field: updated})
+        history.append({"limits": {span: asdict(limits[span]) for span in spans},
+                        "seconds": seconds,
+                        "methods": {method: stratify(evaluate(truth, rows))["source_span"]
+                                    for method, rows in trial.items()}})
+        if next_limits == limits:
+            break
+        limits = next_limits
+    write_json(output / "cap_trials.json", history)
+    measured, seconds = _search_panel(reference, indexes, limits, config.model, panel, workers)
+    for method, rows in measured.items():
+        write_jsonl(output / f"{method}.jsonl", rows)
+    overview = {name: stratify(evaluate(truth, rows)) for name, rows in measured.items()}
+    write_json(output / "summary.json", {"wall_seconds": seconds, "methods": overview})
+    timings = {}
+    for method in ("weighted_forward", "called_forward"):
+        for result, row in zip(measured[method], truth):
+            if row["kind"] == "positive":
+                timings.setdefault(row["source_span"], []).append(result["search_ms"] / 1000)
+    return limits, history, timings
 
 
-def _pruning_check(reference, model_params, search_params, queries, truth):
-    model = scoring_model(reference, model_params)
-    query_by_id = dict(queries)
-    rows, seen = [], set()
-    for row in truth:
-        key = row["source_span"], row["noise"], row["confidence_group"]
-        if key in seen:
+def _seed_availability(reference, index, word_length, truths):
+    n = len(reference.called) - word_length + 1
+    counts = np.bincount(index.positions, minlength=n)[:n]
+    # Every indexed word at a start other than the called spelling is an
+    # alternate, including references where a called base need not be MAP.
+    called = np.zeros(n, dtype=bool)
+    for start in np.flatnonzero(counts):
+        word = reference.called[start:start + word_length]
+        where = index._offsets_by_word.get(word)
+        if where is not None:
+            positions = index.positions[where]
+            offset = positions.searchsorted(start)
+            called[start] = offset < len(positions) and positions[offset] == start
+    missing = np.r_[0, np.cumsum(counts == 0)]
+    alternate = np.r_[0, np.cumsum(counts > called)]
+    rows = {}
+    for row in truths:
+        if row["kind"] != "positive" or row["source_span"] < word_length:
             continue
-        seen.add(key)
-        query = query_by_id[row["query_id"]]
-        mapping = row["query_to_reference"]
-        if row["strand"] == "-":
-            query, mapping = reverse_complement(query), mapping[::-1]
-        start, end = row["source_start"], row["source_end"]
-        pairs = [(q, r - start) for q, r in enumerate(mapping) if r is not None]
-        q_anchor, r_anchor = pairs[len(pairs) // 2]
-        interval = model.interval(start, end)
-        exact = exact_viterbi(query, interval)
-        encoded = base_codes(query)
+        start, end, span = row["source_start"], row["source_end"], row["source_span"]
+        key = (start, end)
+        stop = end - word_length + 1
+        rows[key] = {"source_start": start, "source_end": end, "source_span": span,
+                     "confidence_group": row["confidence_group"], "source_block": row["source_block"],
+                     "starts": stop - start, "without_word": int(missing[stop] - missing[start]),
+                     "with_alternate": int(alternate[stop] - alternate[start])}
+    return list(rows.values())
 
-        def run_anchored(drop):
-            cells = 0
 
-            def visit():
-                nonlocal cells
-                cells += 1
-
-            aligned = anchored_viterbi(encoded, interval, q_anchor, r_anchor, drop, visit)
-            return aligned, cells
-
-        anchored, all_cells = run_anchored(float("inf"))
-        drop = float("inf") if search_params.x_g is None else search_params.x_g
-        pruned, pruned_cells = run_anchored(drop)
-        rows.append({
-            "query_id": row["query_id"], "anchor_source": "middle pair of recorded truth",
-            "local_score": exact.score, "anchored_score": anchored.score,
-            "pruned_score": pruned.score, "all_anchored_cells": all_cells,
-            "pruned_cells": pruned_cells,
-        })
-    return rows
+def _paired(left, right):
+    panels = {"all": lambda row: True}
+    for row in left:
+        if row["kind"] == "positive":
+            span, group, noise = (row["source_span"], row["confidence_group"], row["noise"])
+            panels[str(span)] = lambda candidate, s=span: candidate["source_span"] == s
+            panels[f"{span}/{noise}/{group}"] = (
+                lambda candidate, s=span, g=group, n=noise: (candidate["source_span"],
+                    candidate["confidence_group"], candidate["noise"]) == (s, g, n)
+            )
+    return {key: {metric: paired_recovery(
+                [r for r in left if select(r)], [r for r in right if select(r)], metric=metric,
+            ) for metric in ("top1", "top5")} for key, select in panels.items()}
 
 
 def run_benchmark(
     config: Configuration, output: Path, *, blast_bin: Path | None = None,
-    quick: bool = False, skip_blast: bool = False,
+    quick: bool = False, skip_blast: bool = False, workers: int = 1,
 ) -> dict:
+    if workers < 1:
+        raise ValueError("workers must be positive")
+    executables = None if skip_blast else blast_executables(blast_bin)
+    if not skip_blast and executables is None:
+        raise ValueError("BLAST+ is required for the benchmark. Set --blast-bin or explicitly use --skip-blast.")
+    if (output / "summary.json").exists():
+        raise ValueError("choose a new output directory to preserve the completed benchmark")
     output.mkdir(parents=True, exist_ok=True)
-    dataset = output / "queries"
+    started = time.perf_counter()
     reference = read_reference(config.reference_path, config.confidence_path)
     settings = config.simulation
     if quick:
-        settings = replace(settings, development_per_group=2, test_per_group=2,
-                           controls_per_span=8, diagnostic_queries=4)
-    manifest = generate_benchmark(reference, config.model, settings, dataset,
-                                  diagnostic_min_length=config.search.word_length)
-    sets = {
-        split: (list(read_fasta(dataset / f"{split}.fa")),
-                list(read_jsonl(dataset / f"{split}.truth.jsonl")))
-        for split in ("development", "test", "hmm")
-    }
+        settings = replace(settings, development_per_group=1, test_per_group=1, controls_per_span=4,
+                           diagnostic_queries=0)
     indexes, index_info = {}, {}
-    print(f"Preparing {config.search.word_length}-mer seed indexes", file=sys.stderr, flush=True)
+    print(f"Preparing {config.search.word_length}-mer indexes", file=sys.stderr, flush=True)
     profile = profile_index(reference, config.lengths, config.build_cutoffs)
     for mode in ("weighted", "conventional"):
-        started = time.perf_counter()
+        begin = time.perf_counter()
         index, path = cached_index(config.cache_path, reference, config.lengths, mode,
                                    config.build_cutoffs, **config.index_limits)
         indexes[mode] = index
-        index_info[mode] = {
-            **index.metadata, "bytes": path.stat().st_size,
-            "cache_access_or_build_seconds": time.perf_counter() - started,
-        }
+        index_info[mode] = {**index.metadata, "bytes": path.stat().st_size,
+                            "cache_access_or_build_seconds": time.perf_counter() - begin}
+    blast = {"status": "skipped"}
+    if executables:
+        blast = make_map_database(reference, output / "blast", executables)
+        blast["status"] = "complete"
 
-    dev_queries, dev_truth = sets["development"]
-    test_queries, test_truth = sets["test"]
-    params, weighted_dev, weighted_dev_summary, sweep = _tune(
-        reference, indexes["weighted"], config, dev_queries, dev_truth, quick,
-    )
-    print("Running held-out searches and the conventional seed baseline", file=sys.stderr, flush=True)
-    conventional_dev_raw, seconds = _search_set(
-        reference, indexes["conventional"], params, config.model, dev_queries, dev_truth,
-    )
-    cutoffs = {
-        "weighted": weighted_dev_summary["report_cutoff"],
-        "conventional": reporting_cutoff(dev_truth, conventional_dev_raw),
-    }
-    conventional_dev = apply_reporting_cutoff(conventional_dev_raw, cutoffs["conventional"])
-    conventional_dev_summary = {
-        **summarize(evaluate(dev_truth, conventional_dev)), "search_seconds": seconds,
-        "report_cutoff": cutoffs["conventional"],
-    }
-    development = {"weighted": weighted_dev_summary, "conventional": conventional_dev_summary}
-    write_jsonl(output / "weighted.development.jsonl", weighted_dev)
-    write_jsonl(output / "conventional.development.jsonl", conventional_dev)
+    print("Measuring long-span feasibility on development queries", file=sys.stderr, flush=True)
+    limits, trials, seconds_by_span = _pilot(config, output / "feasibility", reference, indexes, workers)
+    # Keep the long cohorts balanced. Use a development estimate of execution
+    # work per span to limit the scale of the held-out positive panels.
+    budget_seconds = 450
+    projected = {span: float(np.mean(samples)) * 2 for span, samples in seconds_by_span.items()}
+    counts = {span: min(settings.test_per_group, max(2, int(budget_seconds / (9 * seconds))))
+              for span, seconds in projected.items() if seconds > 0}
+    dataset = output / "queries"
+    manifest = generate_benchmark(reference, config.model, settings, dataset,
+                                  test_counts_by_span=counts)
+    freeze = {"search_by_span": {span: asdict(params) for span, params in limits.items()},
+              "test_positives_per_group": {span: counts.get(span, settings.test_per_group)
+                                           for span in settings.spans},
+              "positive_time_budget_seconds_per_long_span": budget_seconds,
+              "pilot_estimated_seconds_per_positive": projected,
+              "feasibility_trials": len(trials), "operating_point_targets": _RATES}
+    write_json(output / "frozen-design.json", freeze)
 
-    held_out, test_rows = {}, {}
-    for method, index in indexes.items():
-        raw, seconds = _search_set(reference, index, params, config.model, test_queries, test_truth)
-        results = apply_reporting_cutoff(raw, cutoffs[method])
-        rows = evaluate(test_truth, results)
-        test_rows[method] = rows
-        held_out[method] = {
-            **summarize(rows), "search_seconds": seconds, "report_cutoff": cutoffs[method],
-            "strata": stratify(rows),
-        }
-        write_jsonl(output / f"{method}.test.jsonl", results)
-        write_jsonl(output / f"{method}.test.metrics.jsonl", rows)
-
-    blast_settings = {"status": "skipped" if skip_blast else "unavailable"}
-    executables = None if skip_blast else blast_executables(blast_bin)
-    if executables is not None:
-        print("Running local blastn on the MAP reference", file=sys.stderr, flush=True)
-        blast_settings = make_map_database(reference, output / "blast", executables)
-        blast_settings["status"] = "complete"
-        blast_raw_dev, dev_seconds = search_map_database(
-            reference, dataset / "development.fa", output / "blast" / "development.tsv",
-            executables, blast_settings, max_hits=params.max_hits, overlap=params.overlap,
-        )
-        blast_cutoff = reporting_cutoff(dev_truth, blast_raw_dev, score_key=SCORE_KEY)
-        blast_dev = apply_reporting_cutoff(blast_raw_dev, blast_cutoff, score_key=SCORE_KEY)
-        blast_raw, seconds = search_map_database(
-            reference, dataset / "test.fa", output / "blast" / "test.tsv", executables,
-            blast_settings, max_hits=params.max_hits, overlap=params.overlap,
-        )
-        blast_test = apply_reporting_cutoff(blast_raw, blast_cutoff, score_key=SCORE_KEY)
-        rows = evaluate(test_truth, blast_test)
-        test_rows["map_blast"] = rows
-        development["map_blast"] = {
-            **summarize(evaluate(dev_truth, blast_dev)), "search_seconds": dev_seconds,
-            "report_cutoff": blast_cutoff,
-        }
-        held_out["map_blast"] = {
-            **summarize(rows), "search_seconds": seconds, "report_cutoff": blast_cutoff,
-            "strata": stratify(rows),
-        }
-        write_jsonl(output / "map_blast.development.jsonl", blast_dev)
-        write_jsonl(output / "map_blast.test.jsonl", blast_test)
-        write_jsonl(output / "map_blast.test.metrics.jsonl", rows)
-
-    hmm_report = None
-    hmm_queries, hmm_truth = sets["hmm"]
-    if hmm_truth:
-        raw, _ = _search_set(reference, indexes["weighted"], params, config.model, hmm_queries, hmm_truth)
-        hmm_results = apply_reporting_cutoff(raw, cutoffs["weighted"])
-        hmm_report = summarize(evaluate(hmm_truth, hmm_results))
-        write_jsonl(output / "weighted.hmm.jsonl", hmm_results)
-
-    print("Comparing the two scorers on identical source spans", file=sys.stderr, flush=True)
-    positives = [row for row in test_truth if row["kind"] == "positive"]
-    source_span = {}
-    for mode in ("map", "probabilistic"):
-        source_results = _source_spans(reference, config.model, test_queries, positives, mode)
-        rows = evaluate(positives, source_results)
-        source_span[mode] = {**summarize(rows), "strata": stratify(rows)}
-        write_jsonl(output / f"{mode}.source-span.metrics.jsonl", rows)
-
-    check = _pruning_check(reference, config.model, params, test_queries, positives)
-    write_jsonl(output / "anchored-pruning.metrics.jsonl", check)
-    pruning = {
-        "queries": len(check),
-        "anchoring_changed_score": sum(row["local_score"] - row["anchored_score"] > 1e-9
-                                       for row in check),
-        "pruning_changed_score": sum(row["anchored_score"] - row["pruned_score"] > 1e-9
-                                     for row in check),
-        "exact_cells": sum(row["all_anchored_cells"] for row in check),
-        "pruned_cells": sum(row["pruned_cells"] for row in check),
-    }
-    paired = {
-        f"weighted_minus_{method}": paired_recovery(test_rows["weighted"], rows)
-        for method, rows in test_rows.items() if method != "weighted"
-    }
+    summaries, comparison, wall_times = {}, {}, {}
+    for split in ("development", "test"):
+        print(f"Running {split} panel", file=sys.stderr, flush=True)
+        panel, truth = _read_panel(dataset, split)
+        if split == "test":
+            seed_rows = _seed_availability(reference, indexes["weighted"], config.search.word_length, truth)
+            write_jsonl(output / "sampled-locus-seed-availability.jsonl", seed_rows)
+        raw, seconds = _search_panel(reference, indexes, limits, config.model, panel, workers)
+        wall_times[split] = {"probalign_concurrent_search_seconds": seconds}
+        if executables:
+            raw["map_blast"], wall_times[split]["blast_search_seconds"] = search_map_database(
+                reference, dataset / f"{split}.fa", output / "blast" / f"{split}.tsv",
+                executables, blast, max_hits=config.search.max_hits, overlap=config.search.overlap,
+            )
+        if split == "development":
+            cutoffs = {
+                name: {point: reporting_cutoff(truth, rows, score_key=_METHODS[name], rate=rate)
+                       for point, rate in _RATES.items()} for name, rows in raw.items()
+            }
+            write_json(output / "frozen-hit-cutoffs.json", cutoffs)
+        summaries[split], comparison[split] = {}, {}
+        for name, rows in raw.items():
+            write_jsonl(output / f"{name}.{split}.before-cutoff.jsonl", rows)
+            for point, cutoff in cutoffs[name].items():
+                filtered = apply_reporting_cutoff(rows, cutoff, score_key=_METHODS[name])
+                metrics = evaluate(truth, filtered)
+                summaries[split].setdefault(name, {})[point] = {
+                    **summarize(metrics), "strata": stratify(metrics), "report_cutoff": cutoff,
+                }
+                if point == "primary":
+                    comparison[split][name] = metrics
+                    write_jsonl(output / f"{name}.{split}.jsonl", filtered)
+                    write_jsonl(output / f"{name}.{split}.metrics.jsonl", metrics)
+        if split == "test":
+            shifts = []
+            for row, forward, viterbi in zip(truth, raw["weighted_forward"], raw["weighted_viterbi"]):
+                if row["kind"] != "positive" or forward["status"] != "complete":
+                    continue
+                correctness = [bool(result["hits"] and recovers_locus(row, result["hits"][0]))
+                               for result in (forward, viterbi)]
+                if correctness[0] != correctness[1]:
+                    shifts.append({key: row[key] for key in ("query_id", "source_span", "noise",
+                                   "confidence_group")} | {"moved": "into_first" if correctness[0]
+                                                           else "out_of_first"})
+            write_jsonl(output / "forward-precutoff-rank-changes.jsonl", shifts)
+    held_out = comparison["test"]
+    pairs = {f"weighted_forward_minus_{name}": _paired(held_out["weighted_forward"], rows)
+             for name, rows in held_out.items() if name != "weighted_forward"}
     summary = {
-        "schema": 1, "quick": quick, "reference_length": len(reference.called),
-        "environment": {
-            "python": platform.python_version(), "numpy": np.__version__,
-            "system": platform.system(), "machine": platform.machine(),
-            "benchmark_process_peak_rss_bytes": peak_rss_bytes(),
-        },
-        "dataset": manifest, "index_profile": profile, "indexes": index_info,
-        "starting_search": asdict(config.search), "selected_search": asdict(params),
-        "model": asdict(config.model), "development_sweep": sweep,
-        "development": development, "test": held_out, "paired_top1": paired,
-        "source_span_scoring": source_span, "hmm_matched": hmm_report,
-        "anchored_pruning": pruning, "blast": blast_settings,
+        "schema": 2, "software_version": __version__, "experiment_version": EXPERIMENT_VERSION,
+        "quick": quick, "reference_length": len(reference.called),
+        "environment": {"python": platform.python_version(), "numpy": np.__version__,
+                        "system": platform.system(), "machine": platform.machine(),
+                        "search_workers": workers, "compiled_kernels": library is not None},
+        "model": asdict(config.model), "dataset": manifest, "design": freeze,
+        "index_profile": profile, "indexes": index_info, "blast": blast,
+        "development": {name: points["primary"] for name, points in summaries["development"].items()},
+        "test": {name: points["primary"] for name, points in summaries["test"].items()},
+        "operating_points": summaries, "paired": pairs, "wall_times": wall_times,
+        "rank_changes": {direction: sum(row["moved"] == direction for row in shifts)
+                         for direction in ("into_first", "out_of_first")},
+        "wall_seconds": time.perf_counter() - started,
     }
     write_json(output / "summary.json", summary)
     return summary

@@ -225,7 +225,7 @@ These parameters need sensitivity analysis.
 
 ## 8. Proposed local scoring model
 
-This is our conditional model for a query segment at a candidate reference start. Frith explains how gap and length probabilities affect local alignment scores. The geometric background length model and the numerical parameters below are choices for our pilot. [Frith, 2020](https://doi.org/10.1093/bioinformatics/btz576)
+This is our conditional model for a query segment at a candidate reference start. Frith explains how gap and length probabilities affect local alignment scores. The current background uses Eddy’s geometric length convention. The numerical parameters below are choices for our pilot. [Frith, 2020](https://doi.org/10.1093/bioinformatics/btz576) · [Eddy, 2008, pp. 8–9](https://doi.org/10.1371/journal.pcbi.1000069)
 
 ### Alternative model
 
@@ -235,18 +235,15 @@ If generation attempts to consume beyond the finite reference, it produces an ex
 
 ### Background model
 
-\(H_0\) generates an unrelated, nonempty DNA segment:
-
-1. Generate length \(n\) from a geometric distribution.
-2. Generate each nucleotide independently from \(f\).
+\(H_0\) generates an unrelated DNA segment. It emits a nucleotide from \(f\) and continues with probability \(r\), or stops with probability \(1-r\). Each draw is independent. The length distribution includes zero, and the search scores nonempty segments.
 
 \[
 P_{H_0}(q)=
-\eta(1-\eta)^{n-1}
+(1-r)r^n
 \prod_{i=1}^{n} f(q_i).
 \]
 
-Proposed initial setting: \(\eta=0.01\).
+The pilot uses \(r=0.99\) for all query lengths. To reproduce the published v1 scores, replace `model.r` with `model.eta = 0.01` in the configuration. Explicit `eta` selects the original null conditioned on at least one emission.
 
 ### Score
 
@@ -275,29 +272,23 @@ Query flanks lie outside this segment objective.
 
 ## 9. Exact local Viterbi recurrence
 
-Let:
-
-\[
-r_0=1-\eta,
-\]
+The per-base contributions and finish score are
 
 \[
 u_M(i,j)=
 \log_2\frac{e_M(q_i,j)}{f(q_i)}
--\log_2 r_0,
+-\log_2 r,
 \]
 
 \[
 u_I(i)=
 \log_2\frac{e_I(q_i)}{f(q_i)}
--\log_2 r_0
-=-\log_2 r_0,
+-\log_2 r
+=-\log_2 r,
 \]
 
-and:
-
 \[
-K=\log_2\omega+\log_2r_0-\log_2\eta.
+K=\log_2\omega-\log_2(1-r).
 \]
 
 The length correction applies to both \(M\) and \(I\), because both consume query bases.
@@ -627,7 +618,7 @@ python -m probalign evaluate \
 
 python -m probalign benchmark \
   --config configs/pilot.json \
-  --output cache/benchmark
+  --output results/v1/runs/reproduction
 ```
 
 The benchmark command runs development tuning, held-out searches, the exact source-span scoring comparison, and the HMM-matched and anchoring diagnostics. See the README for the local BLAST+ baseline and report build.
