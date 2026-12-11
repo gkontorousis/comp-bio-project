@@ -1,6 +1,6 @@
 # Probalign v2 report draft
 
-The review draft includes the Introduction, Methods, the extension tuning evaluation and results, and the threshold selection appendix. The main report budget is 5–6 pages including references, followed by a 1–2 page appendix. The broader V2 results and author details are still in draft. [Extension tuning artifacts](../results/v2/runs/extension-tuning/README.md)
+The draft evaluates Probalign with its selected extension thresholds against MAP-reference BLAST. The appendix describes how the thresholds were chosen. The main report budget is 5–6 pages including references, followed by a 1–2 page appendix. Results and author details are still in draft. [Experiment archive](../results/v2/runs/extension-tuning/README.md)
 
 - [V2 plan and report structure](../docs/v2-plan.md)
 - [Citation guide](citation-guide.md)
@@ -9,7 +9,7 @@ The review draft includes the Introduction, Methods, the extension tuning evalua
 
 The draft uses the official OUP LaTeX class linked from the [ISMB/ECCB Proceedings guidelines](https://www.iscb.org/ismbeccb2027/call-for-submissions/proceedings), with the large, modern, two-column layout. The headers identify it as a course research draft. The class and bibliography style are distributed in the [OUP template package](https://ctan.org/pkg/oup-authoring-template). This draft was built with version 1.5.
 
-With the OUP package, PGF/TikZ, and latexmk installed, run from the repository root
+With the OUP package, PGF/TikZ, PGFPlots, and latexmk installed, run from the repository root
 
 ```sh
 mkdir -p cache/report-v2/build

@@ -1,0 +1,102 @@
+{
+  "inputs_sha256": {
+    "configs/pilot.json": "8698829f7c7838df8c602768b00aabd5594daad1024f6ff2c2c7ed477de14fb2",
+    "/Users/georgekontorousis/git/comp-bio-project/data/chr22.maf.ancestors.42000000.complete.boreo.fa": "213eb93c215adcde49d37f58233d5415d32744827efff33939056a6d9ba139a5",
+    "/Users/georgekontorousis/git/comp-bio-project/data/chr22.maf.ancestors.42000000.complete.boreo.conf": "a7e538ab6e24ade8a64a0868dd601e08a1f4f90668ccee289ce2ae7a5223353c",
+    "results/v2/runs/extension-tuning/protocol.json": "fea6476639a3fe77439b1e299e18b255aa0aff0c0a79be708da2c6518b8f282e",
+    "results/v2/runs/extension-tuning/frozen-selection.json": "a588a846ca83d19555a028a061268438390e3a2d5a92ee0c7156fb54cd3db9c7",
+    "results/v2/runs/extension-tuning/confirm-panel/queries.fa": "ad1dac802f294ab9c6977882dfdde9d4152ba31f0bda0e270b5bd537fd4dec9d",
+    "results/v2/runs/extension-tuning/confirm-panel/truth.jsonl": "fbfbdb153bb766f04a8239f606652e711cfeedc47af20d3a6df8079d5660acc7",
+    "results/v2/runs/extension-tuning/held-out/test.fa": "07d4f557e451eb9a66ab89114c0327aedfef2e12407493c54922f00ce984c7ae",
+    "results/v2/runs/extension-tuning/held-out/test.truth.jsonl": "4480aff11ebc6b9e5cfc3aad5da8c407939f2a1ee81a633d49cc93f851aef1b6"
+  },
+  "search_by_span": {
+    "100": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "500": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "1000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "5000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 20000000,
+      "max_dp_cells": 8000000
+    },
+    "10000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 80000000,
+      "max_dp_cells": 16000000
+    }
+  },
+  "model": {
+    "epsilon": 0.02,
+    "alpha_i": 0.005,
+    "alpha_d": 0.005,
+    "beta_i": 0.3,
+    "beta_d": 0.3,
+    "omega": 0.01,
+    "eta": null,
+    "background": "reference",
+    "r": 0.99
+  },
+  "operating_points": {
+    "primary": 0.01,
+    "lower_false_hit_target": 0.005,
+    "higher_false_hit_target": 0.02
+  },
+  "environment": {
+    "workers": 6,
+    "compiled_kernels": true,
+    "python": "3.12.13",
+    "machine": "arm64"
+  }
+}
