@@ -618,10 +618,10 @@ python -m probalign evaluate \
 
 python -m probalign benchmark \
   --config configs/pilot.json \
-  --output results/v1/runs/reproduction
+  --output results/runs/v1/reproduction
 ```
 
-The benchmark command runs development tuning, held-out searches, the exact source-span scoring comparison, and the HMM-matched and anchoring diagnostics. See the README for the local BLAST+ baseline and report build.
+The benchmark command runs development tuning, held-out searches, the exact source-span scoring comparison, and the HMM-matched and anchoring diagnostics. See the [BLAST+ setup](../vendor/blast/README.md) for the local baseline.
 
 ## 17. Verification milestones
 

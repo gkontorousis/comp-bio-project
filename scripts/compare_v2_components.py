@@ -67,7 +67,7 @@ def summarize_seed_availability(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/pilot.json"))
-    parser.add_argument("--panels", type=Path, default=Path("results/v2/runs/extension-tuning"))
+    parser.add_argument("--panels", type=Path, default=Path("results/runs/v2/reproduction/tuning"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()

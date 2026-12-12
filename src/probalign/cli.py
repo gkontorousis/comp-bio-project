@@ -21,7 +21,7 @@ from .search import Searcher
 from .simulate import generate_benchmark
 
 _DEFAULT_CONFIG = Path("configs/pilot.json")
-_RESULTS_ROOT = Path("results") / EXPERIMENT_VERSION / "runs"
+_RESULTS_ROOT = Path("results") / "runs" / EXPERIMENT_VERSION
 
 
 def _configured(subparsers, command: str, help_text: str):

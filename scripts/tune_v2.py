@@ -80,7 +80,7 @@ def paired(left, right):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/pilot.json"))
-    parser.add_argument("--baseline", type=Path, default=Path("results/v2/benchmark"))
+    parser.add_argument("--baseline", type=Path, default=Path("results/runs/v2/reproduction/baseline"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--blast-bin", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=5)

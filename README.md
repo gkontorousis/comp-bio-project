@@ -1,51 +1,113 @@
-# Probabilistic genome local alignment
+# Probalign
 
-Probalign searches a short DNA query against a probabilistic reference. It looks up weighted seed words, extends them without gaps using X-drop, then uses anchored profile HMM Viterbi extension to propose candidate intervals and Forward to rank them. The CLI reports strand, coordinates, score, CIGAR, and the work performed for every query.
+Probalign searches DNA queries against a probabilistic reference using weighted seeds, X-drop extension, and a profile hidden Markov model. It uses anchored Viterbi extension to propose intervals and Forward scores to rank them.
 
-The [V2 plan](docs/v2-plan.md) specifies the design, evaluation, and report structure. The [V2 report draft](report/README.md) contains the revised Introduction and Methods. The [V1 implementation plan](docs/v1-plan.md) and [v0.1.0 release](https://github.com/gkontorousis/comp-bio-project/releases/tag/v0.1.0) document the earlier work. The [dataset notes](data/README.md) identify the reference and confidence files.
+## Setup
 
-## Run the search
+Run the commands below from the repository root on macOS or Linux. On Windows, use WSL. Install uv and sync the Python 3.12 environment from the lockfile. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
-Use Python 3.9 or newer with NumPy. Either install the package with `python -m pip install -e .` or set `PYTHONPATH=src` when running the commands below from the repository root. Configuration paths in JSON are relative to that JSON file.
+```sh
+uv sync --locked --python 3.12
+```
 
-~~~bash
-python -m probalign index --config configs/pilot.json
-python -m probalign search --config configs/pilot.json --queries queries.fa
-~~~
+### Download the course data
 
-The input reference can be a raw DNA sequence or a single FASTA record. It needs one confidence value per base. Query FASTA files can contain multiple unique IDs. Use A, C, G, and T. The index builds automatically if it is absent. The search compares the supplied query orientation with the supplied reference orientation.
+Save both files directly under `data/` with their original filenames. The pilot configuration reads them from that directory. [Dataset details](data/README.md)
 
-The pilot builds an 11-mer weighted index. Configure `index.lengths` to store multiple word lengths in the same dictionary. Use `index --profile` to estimate build sizes before requesting a larger index. Search with `--word-length` and `--rho` to select a built length and an equal or stricter cutoff. `--seed-mode conventional` indexes the called sequence. `--scoring map` collapses the reference to its most probable base for scoring. These options are independent. The benchmark records its frozen settings separately.
+- [Download the reference sequence (.fa)](https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome/chr22.maf.ancestors.42000000.complete.boreo.fa)
+- [Download the confidence values (.conf)](https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome/chr22.maf.ancestors.42000000.complete.boreo.conf)
 
-Output coordinates are zero-based and half-open. Query coordinates always refer to the submitted sequence. CIGAR traverses both sequences in the supplied orientation. `M` includes both identities and substitutions. `I` consumes only query bases and `D` consumes only reference bases. Identity against the called reference uses all alignment columns as its denominator. `--aligned-strings` includes the traceback strings. Forward ranking scores each distinct pair of endpoints before filtering. Use `--rank viterbi` to rank by the representative anchored path score.
+To search a query FASTA directly, run `uv run --locked probalign search --config configs/pilot.json --queries queries.fa`. The pilot builds its seed index on first use.
 
-Each query has one JSONL record. A completed search can have an empty hit list. An incomplete search has a stop reason and may have provisional hits. At most five distinct hits are reported by default.
+### Set up NCBI BLAST+ 2.17.0
 
-## Verify and benchmark
+Download the archive for your platform. In WSL, use the Linux archive that matches `uname -m`. [BLAST+ provenance](vendor/blast/README.md)
 
-~~~bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+- [Linux x86-64](https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.17.0/ncbi-blast-2.17.0+-x64-linux.tar.gz)
+- [Linux ARM64](https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.17.0/ncbi-blast-2.17.0+-aarch64-linux.tar.gz)
+- [macOS universal, for Apple Silicon and Intel](https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.17.0/ncbi-blast-2.17.0+-universal-macosx.tar.gz)
+
+Extract the archive. From the repository root, replace `/path/to/ncbi-blast-2.17.0+` with the extracted directory and run:
+
+```sh
+blast_dir='/path/to/ncbi-blast-2.17.0+'
+mkdir -p vendor/blast/bin
+install -m 755 "$blast_dir/bin/blastn" "$blast_dir/bin/makeblastdb" vendor/blast/bin/
+vendor/blast/bin/blastn -version
+vendor/blast/bin/makeblastdb -version
+```
+
+Both version commands should report `2.17.0+`.
+
+## Reproduce the experiments
+
+Probalign uses its Python/NumPy implementation when `PROBALIGN_KERNELS` is unset. The experiment commands work in that mode without a C++ compiler. Set `BLAST_BIN` for the NCBI baseline, then run the tests and quick benchmark before starting the full experiments.
+
+```sh
+export BLAST_BIN="$PWD/vendor/blast/bin"
+
+uv run --locked python -m unittest discover -s tests
+uv run --locked probalign benchmark --quick --config configs/pilot.json \
+  --blast-bin "$BLAST_BIN" --workers 2
+```
+
+### Optional C++ acceleration
+
+The reported benchmarks used C++17 kernels. If `c++ --version` fails, install a compiler for your platform.
+
+- **macOS** — Run `xcode-select --install` to install Apple’s Command Line Tools. [Apple installation guide](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/)
+- **Ubuntu or Debian, including WSL** — Run `sudo apt update && sudo apt install build-essential`. [Ubuntu GCC guide](https://ubuntu.com/developers/docs/howto/gcc-setup/)
+- **Fedora** — Run `sudo dnf install gcc-c++`. [Fedora C++ guide](https://developer.fedoraproject.org/tech/languages/c/cpp_installation.html)
+
+Build and enable the kernels from the repository root before running the benchmark. The Python implementation can take substantially longer, and the baseline benchmark uses pilot timings to size the long-span held-out panels. Run `unset PROBALIGN_KERNELS` to switch back to Python.
+
+```sh
 mkdir -p cache/native
 c++ -O3 -std=c++17 -shared -fPIC src/probalign/_kernels.cpp -o cache/native/kernels.so
-PROBALIGN_KERNELS="$PWD/cache/native/kernels.so" python -m probalign benchmark \
-  --config configs/pilot.json --workers 5 \
-  --blast-bin /path/to/blast/bin
-~~~
+export PROBALIGN_KERNELS="$PWD/cache/native/kernels.so"
+```
 
-The benchmark writes positive and negative queries, truth mappings, development and held-out search results, per-query metrics, and a summary. The development pilot measures long-span feasibility. Development controls calibrate the reporting cutoffs, which are saved before the held-out runs. The benchmark reports source-locus recovery at 75% interval coverage and aligned-pair accuracy from the traceback. Compiled kernels are optional and recommended for the full benchmark. Parallel workers share the reference and index on POSIX systems. Use `--quick` for a smaller smoke run.
+### Full V2 experiments
 
-For the MAP-reference BLAST baseline, place NCBI BLAST+ on `PATH` or pass `--blast-bin /path/to/blast/bin`. The benchmark calls BLAST locally and records its version. Set `--skip-blast` to run only the in-house methods.
+Run these commands from the same terminal. Use fresh output directories inside `results/runs/v2/reproduction/`. The baseline generates the query panels and frozen design used by tuning. The tuning run then generates the final held-out results and BLAST hits used for the component comparisons. The baseline sizes its long-query cohorts using pilot timings, so a fresh run can generate different query panels. To reproduce the report's exact panel, use the original baseline inputs as shown below.
 
-To run the workflow in separate steps:
+```sh
+uv run --locked probalign benchmark --config configs/pilot.json \
+  --blast-bin "$BLAST_BIN" --workers 5 --output results/runs/v2/reproduction/baseline
+uv run --locked python scripts/tune_v2.py --blast-bin "$BLAST_BIN" --workers 6 \
+  --baseline results/runs/v2/reproduction/baseline --output results/runs/v2/reproduction/tuning
+uv run --locked python scripts/compare_v2_components.py --workers 6 \
+  --panels results/runs/v2/reproduction/tuning --output results/runs/v2/reproduction/components
+```
 
-~~~bash
-python -m probalign simulate --config configs/pilot.json --output results/v2/runs/example/queries
-python -m probalign search --config configs/pilot.json \
-  --queries results/v2/runs/example/queries/test.fa --output results/v2/runs/example/hits.jsonl
-python -m probalign evaluate --truth results/v2/runs/example/queries/test.truth.jsonl \
-  --hits results/v2/runs/example/hits.jsonl
-~~~
+`results/reports/` contains the tracked aggregates and frozen settings. The CLI writes new search, simulation, and benchmark runs under `results/runs/v2/` unless you pass `--output`. Git ignores those runs, including their query panels, BLAST output, and per-query metrics.
 
-Probalign 0.2.0 uses the V2 experiment protocol. With no `--output`, `benchmark`, `simulate`, and `search` each save their output to a new timestamped directory under `results/v2/runs/` and print the output path. Pass `--output` to choose a specific location. Use `probalign --version` to check the software version.
+The pilot configuration uses `cache/indexes/` for reusable seed indexes. The optional compiled kernels go in `cache/native/`. These files can be regenerated from the inputs and source.
 
-The archived runs live under `results/v1/` and `results/v2/`. Saved provenance retains the original execution paths. [V1 benchmark artifacts](results/v1/benchmark/) · [V1 published summary](results/v1/benchmark-summary.json) · [V2 benchmark results](results/v2/benchmark/README.md) · [V2 report build instructions](report/README.md#build)
+### Rerun the reported held-out panel
+
+Extract the original baseline inputs from the `v2.0` tag and rerun tuning and the component comparisons. Compare recovery counts and completion statuses to the tracked summaries. Elapsed times depend on the machine.
+
+```sh
+run_dir=results/runs/v2/reproduction
+original="$run_dir/v2.0"
+baseline=results/v2/benchmark
+mkdir -p "$original"
+git archive v2.0 "$baseline/frozen-design.json" "$baseline/queries/development.fa" \
+  "$baseline/queries/development.truth.jsonl" "$baseline/queries/test.truth.jsonl" | \
+  tar -x -C "$original"
+uv run --locked python scripts/tune_v2.py --blast-bin "$BLAST_BIN" --workers 6 \
+  --baseline "$original/$baseline" --output "$run_dir/reported-tuning"
+uv run --locked python scripts/compare_v2_components.py --workers 6 \
+  --panels "$run_dir/reported-tuning" --output "$run_dir/reported-components"
+```
+
+## Development records
+
+The V1 and V2 plans document how the project evolved with Codex, including the original design, later experiments, and the decisions made during review. [V1 implementation plan](docs/v1-plan.md) · [V2 experimental plan](docs/v2-plan.md) · [Report citation guide](docs/citation-guide.md)
+
+## AI use disclosure
+
+I used OpenAI Codex to generate and revise substantial parts of the Probalign codebase, including the search implementation and the scripts for running and evaluating benchmarks. Codex helped draft the V1 and V2 project plans and develop the experiments, including the initial simulation and evaluation protocol, the development and held-out panels, and the later threshold-tuning and component comparisons. I reviewed the generated code, experimental plans, and results in detail and iterated on the implementation and experiments before settling on the methods and analyses presented here.
+
+I personally read and reviewed the cited research papers, checked the claims attributed to them against the original sources, and verified how the ideas adapted from those papers applied to this project. I wrote the report myself and used AI agents for suggestions on wording, clarity, and expression in selected passages. I reviewed those suggestions and made the final editorial decisions.

@@ -4,11 +4,18 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.egg-info/
-
-# Downloaded data files are reproducible from the source listed in data/README.md
-data/*.fa
-data/*.conf
+/vendor/blast/bin/
+/data/*.fa
+/data/*.conf
 
 *.DS_Store
 
-*.pdf 
+*.pdf
+/report/*.aux
+/report/*.fdb_latexmk
+/report/*.fls
+/report/*.log
+
+# Track published aggregates and keep run outputs local.
+/results/*
+!/results/reports/

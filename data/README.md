@@ -1,6 +1,9 @@
-# Probabilistic genome data (COMP 561 – option 2)
+# Probabilistic genome data
 
-Source: https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome.html
+Download the boreoeutherian reference sequence and per-base confidence files listed below from the McGill COMP 561 dataset page. If the downloads are compressed, extract them. Place both files directly in the repository's `data/` directory with the exact filenames below so `configs/pilot.json` can find them. [McGill course dataset](https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome.html)
+
+- [Download the reference sequence (.fa)](https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome/chr22.maf.ancestors.42000000.complete.boreo.fa)
+- [Download the confidence values (.conf)](https://www.cs.mcgill.ca/~blanchem/561/probabilisticGenome/chr22.maf.ancestors.42000000.complete.boreo.conf)
 
 ## Files
 
