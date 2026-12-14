@@ -10,10 +10,10 @@
 \newcommand{\societylogo}{}
 \hypersetup{pdftitle={Local DNA search against a probabilistic ancestral genome}}
 
-% Course-draft headers for the OUP two-column layout.
+% Headers for the OUP two-column layout.
 \makeatletter
 \def\ps@opening{%
-  \def\@oddhead{\normalfont\sffamily\small COMP 561 Final Project\hfill Research draft}%
+  \def\@oddhead{\normalfont\sffamily\small COMP 561 Final Project\hfill}%
   \let\@evenhead\@oddhead
   \let\@oddfoot\@empty
   \let\@evenfoot\@empty}
@@ -31,7 +31,7 @@
 \title[Local search against a probabilistic reference]{Local DNA search against a probabilistic ancestral genome}
 \author{George Kontorousis}
 \abstract{\mdseries\textbf{Motivation.} An ancestral genome reconstruction assigns probabilities to alternative bases at each position. Does retaining this uncertainty improve a search for the source of a DNA query? Probalign indexes words supported by the reference probabilities, extends seed hits with a DNA profile hidden Markov model, and ranks candidate intervals by their Forward scores. We compared it with BLASTn on the reference formed from the most probable base at each site (MAP).\\
-\textbf{Results.} We evaluated 225 positive queries from 75 source intervals and 1,000 unrelated controls. With the gapped-extension work cap, Probalign recovered 81.3\% of source loci at rank one. With the cap disabled, it recovered 96.4\%, compared with 99.1\% for MAP-reference BLASTn. Removing the cap increased gapped dynamic-programming work by a factor of 1.40. Probalign reported hits on 3 controls with the cap and 3 without it. BLASTn reported hits on 8 controls. These results quantify the cost of completing gapped extension on long queries.}
+\textbf{Results.} On 225 held-out queries with known source loci, Probalign recovered 81.3\% at rank one with its standard settings. Increasing the gapped-extension work allowance raised recovery to 96.4\%. MAP-reference BLASTn achieved higher recovery at 99.1\% and searched the held-out batch faster, taking 64.9 seconds with one thread compared with 147.5 and 163.7 seconds for the two Probalign runs with six workers. The recovery gain shows that Probalign can recover most source loci on this benchmark and identifies the cost of gapped extension as the main obstacle to doing so efficiently.}
 \keywords{ancestral reconstruction, local alignment, weighted indexing, profile hidden Markov model}
 \maketitle
 \pagestyle{coursedraft}
@@ -41,7 +41,7 @@
 
 To study how a modern DNA sequence evolved, we can first search for its counterpart in a reconstructed ancestral genome. The reference itself is an inference. \citet{blanchette2004} reconstructed about 1.1 million bases around the ancestral \textit{CFTR} locus from 19 living mammals and examined how to estimate confidence at individual sites. We search a 604,466-base boreoeutherian fragment whose base confidences let us represent each reference position as a distribution over nucleotides.
 
-Reducing those probabilities to single base calls can affect whether a search reaches a locus. In the example of \citet[Fig.~1]{becker2023}, the read consensus is \texttt{TAGT}, and the reads also support \texttt{TAGG}. An exact lookup for \texttt{TAGG} misses this occurrence in the consensus. If another seed reaches it, the support for \texttt{G} can still inform the alignment score. In genome assembly, ambiguous reads can leave several plausible consensuses and polymorphism can produce genuine differences among sampled copies \citep{howison2013}. Our probabilities describe uncertainty about one inferred ancestor.
+Reducing those probabilities to single base calls can affect whether a search reaches a locus. In the example of \citet[Fig.~1]{becker2023}, choosing the best-supported base at each position yields the consensus \texttt{TAGT}. The same read data also support \texttt{TAGG} at those four positions because \texttt{G} is a plausible alternative to \texttt{T} at the final position. An exact lookup for \texttt{TAGG} against the consensus misses this locus. If another seed reaches it, the support for \texttt{G} can still inform the alignment score. In genome assembly, ambiguous reads can leave several plausible consensuses and polymorphism can produce genuine differences among sampled copies \citep{howison2013}. Our probabilities describe uncertainty about one inferred ancestor.
 
 We developed Probalign to retain this uncertainty during lookup and alignment. Local search can find related segments even when the sequences have unrelated flanks \citep{frith2020}. To focus the search, Probalign starts from short word hits and reserves gapped extension for high-scoring ungapped hits, following BLAST and Gapped BLAST \citep{altschul1990,altschul1997}. A word can seed at any position where the product of its base probabilities meets a cutoff, following the weighted occurrence criterion of \citet{barton2020}. During extension, X-drop prunes paths whose scores fall too far below the running best \citep{zhang2000}.
 
@@ -49,19 +49,26 @@ The same reference probabilities govern how Probalign scores a paired query base
 
 Even at a single locus, a repeat can support several plausible gap placements. Probalign uses Viterbi extension to propose endpoints and retain a traceback, then ranks intervals by summing the likelihoods of paths between those endpoints with Forward \citep{durbin1998}. HMMER3 likewise limits which comparisons reach full Forward scoring \citep{eddy2011}. LAST uses a related sequence of steps, applying Forward--Backward after gapped X-drop to estimate aligned-pair and gap probabilities for alignment decoding \citep{hamada2011}. We assess locus recovery and base-pair accuracy separately, and calibrate reporting thresholds on unrelated queries, drawing on Eddy's use of simulated background sequences to study chance scores for Pfam profiles \citep{eddy2008}.
 
-\citet{hudek2005} investigated whether retaining ambiguity in ancestral reconstructions improves alignment accuracy. We ask a related question about database search. Does Probalign, which uses reference base probabilities in seeding and scoring, recover more true loci than a conventional search of a single-base reference? Our baseline runs NCBI's \texttt{blastn} \citep{camacho2009} on the maximum a posteriori (MAP) reference, formed by choosing the most probable nucleotide at each site. We compare both methods on simulated queries from known loci spanning 100 to 10,000 bases, with reporting thresholds calibrated to the same false-hit target. We ask whether Probalign fares better relative to BLAST at lower-confidence loci and how the recovery difference changes with span and edit level. To identify where reference uncertainty affects the search, we compare weighted with called-reference seeds and rank the same candidate intervals by Forward and anchored Viterbi. We measure aligned-pair accuracy and record the work and completion of each search.
+\citet{hudek2005} tested whether retaining ambiguity in ancestral reconstructions improves alignment accuracy. We extend this question to database search by comparing Probalign with NCBI's \texttt{blastn} \citep{camacho2009} on the maximum a posteriori (MAP) reference, formed by choosing the most probable nucleotide at each site. We use simulated queries from known loci spanning 100 to 10,000 bases to address two research questions.
+
+\begin{itemize}
+  \item \textbf{Q1.} Does Probalign recover the true source locus at rank one more often than BLASTn on the MAP reference, when both methods are calibrated to the same false-hit target?
+  \item \textbf{Q2.} How does the difference in recovery vary with source confidence, source span, and simulated edit severity?
+\end{itemize}
+
+Within Probalign, we also compare weighted with called-reference seeds and Forward with anchored Viterbi ranking. To interpret the observed recovery patterns, we examine how many exact words heavily edited queries share with their low-confidence MAP source intervals and rerun Probalign with a higher allowance for gapped extension.
 
 \section{Methods}
 \subsection{Local alignment to a reference profile}
 
-The reference and query use the DNA alphabet \(\mathcal{B}=\{\mathrm{A,C,G,T}\}\). We search each query \(Q\) against the reference in their supplied orientations. A local alignment pairs a contiguous query segment \(q\) with a reference interval beginning at \(j_0\). The path \(A\) records which bases are paired and where gaps occur. The optimal individual alignment maximizes the path's log-likelihood ratio against an unrelated DNA background over query segments, reference intervals, and valid paths. For interval ranking, we sum the likelihoods of paths that share the proposed endpoints before computing the log-odds score.
+We search each query \(Q\) against the reference in their supplied orientations. A local alignment pairs a contiguous query segment \(q\) with a reference interval beginning at \(j_0\). The path \(A\) records which bases are paired and where gaps occur. The optimal individual alignment maximizes the path's log-likelihood ratio against an unrelated DNA background over query segments, reference intervals, and valid paths. For interval ranking, we sum the likelihoods of paths that share the proposed endpoints before computing the log-odds score.
 
-The course dataset supplies a called base \(r_j\) and a confidence \(c_j\) at each reference position \(j\). We assign \(P_j(r_j)=c_j\) and distribute the remaining probability equally, setting \(P_j(b)=(1-c_j)/3\) for each other base. The model treats ancestral base identities at different positions as independent. The MAP base is \(\arg\max_{b\in\mathcal{B}} P_j(b)\), which equals the supplied call when \(c_j>1/4\). The lowest confidence in the fragment is 0.39, so the MAP reference used for BLASTn is the supplied sequence.
+The course dataset supplies a called base \(r_j\) and a confidence \(c_j\) at each reference position \(j\). We assign \(P_j(r_j)=c_j\) and distribute the remaining probability equally, setting \(P_j(b)=(1-c_j)/3\) for each other base. The model treats ancestral base identities at different positions as independent. The MAP base is \(\arg\max_b P_j(b)\), which equals the supplied call when \(c_j>1/4\). The lowest confidence in the fragment is 0.39, so the MAP reference used for BLASTn is the supplied sequence.
 
-The profile describes uncertainty about the ancestral base. To allow a query base to differ from that ancestor even at a confidently called position, we use a symmetric substitution model. Given ancestral base \(b\), the probability \(E(a\mid b)\) of observing query base \(a\) is \(1-\epsilon\) if \(a=b\) and \(\epsilon/3\) for each alternative. We fix \(\epsilon=0.02\) in the search model. The simulator uses separate edit probabilities, described in Evaluation. To obtain the match-state emission for query base \(q_i\) paired with reference position \(j\), we average over the four possible ancestral bases \citep{frith2010,hudek2005}.
+The profile describes uncertainty about the ancestral base. To allow a query base to differ from that ancestor even at a confidently called position, we use a symmetric substitution model. Given ancestral base \(b\), the probability \(E(a\mid b)\) of observing query base \(a\) is \(1-\epsilon\) if \(a=b\) and \(\epsilon/3\) for each alternative. We fix \(\epsilon=0.02\) in the search model. The simulator uses separate edit probabilities (defined further below in Section~\ref{sec:simulator}). To obtain the match-state emission for query base \(q_i\) paired with reference position \(j\), we average over the four possible ancestral bases \citep{frith2010,hudek2005}.
 \begin{equation}
 \begin{aligned}
-e_M(q_i,j) &= \sum_{b\in\mathcal{B}} P_j(b)E(q_i\mid b) \\
+e_M(q_i,j) &= \sum_b P_j(b)E(q_i\mid b) \\
            &= (1-\epsilon)P_j(q_i)
               + \frac{\epsilon}{3}\bigl[1-P_j(q_i)\bigr].
 \end{aligned}
@@ -161,13 +168,13 @@ We adopt the weighted occurrence criterion of \citet{barton2020}. For a word \(s
 \end{equation}
 In all experiments, we use \(w=11\) and \(\rho=0.75\) for weighted index construction and lookup, so the geometric mean of the word's base probabilities must reach 0.75. Each reference window can support several distinct \(w\)-mers. For every spelling that meets the cutoff, we store the window's start so that a query word with that spelling can seed an alignment there.
 
-Our index maps each qualifying spelling to reference starts and log probabilities. At each reference start, we enumerate prefixes in log space and prune a branch when even its most probable completion falls below the cutoff at every remaining indexed length (Appendix~\ref{app:weighted-index}). We look up overlapping query words by exact spelling. The called-seed comparison uses an 11-base sliding window over the called reference and indexes one spelling at each start. Both seeding policies use the same profile HMM for extension.
+Our index maps each qualifying spelling to reference starts and log probabilities. At each reference start, we enumerate prefixes in log space and prune a branch when even its most probable completion falls below the cutoff at every remaining indexed length. Appendix~\ref{app:weighted-index} gives the pseudocode for weighted index construction. We look up overlapping query words by exact spelling. The called-seed comparison uses an 11-base sliding window over the called reference and indexes one spelling at each start. Both seeding policies use the same profile HMM for extension.
 
 Ungapped X-drop extension (\(X_u\)) uses profile-HMM log-odds. When the best ungapped segment reaches score \(T_u\), its middle base pair becomes an anchor. From each distinct anchor, we extend in both directions with Viterbi and gapped X-drop (\(X_g\)) to obtain candidate endpoints and a traceback. We use \((X_u,T_u,X_g)=(16,32,32)\) bits, selected on development data (Appendix~\ref{app:extension-tuning}).
 
 \subsection{Forward ranking of candidate intervals}
 
-We use anchored extension to restrict Forward scoring to candidate intervals, following the staged use of probabilistic scoring in HMMER3 and LAST \citep{eddy2011,hamada2011}. Extensions with identical query and reference endpoints define one candidate \(C\). We retain the traceback with the highest anchored path score in each group (Fig.~\ref{fig:search-pipeline}).
+We use anchored extension to restrict Forward scoring to candidate intervals, following the staged use of probabilistic scoring in HMMER3 and LAST \citep{eddy2011,hamada2011}. Extensions with identical query and reference endpoints define one candidate \(C\). We retain the traceback with the highest anchored path score in each group.
 
 Let \(\mathcal{A}(C)\) be the set of allowed profile HMM paths between the first and last paired columns of \(C\). It includes paths that bypass the anchor or pass through cells pruned during extension. With the likelihoods in Eqs.~\eqref{eq:path-likelihood} and~\eqref{eq:background}, the standard Viterbi and Forward log-odds at these fixed endpoints are \citep{durbin1998,eddy2008}
 \begin{align}
@@ -177,7 +184,7 @@ S_{\mathrm F}(C)&=\log_2\frac{\sum_{A\in\mathcal{A}(C)} L(A;C)}{B(q)}.
 \label{eq:forward}
 \end{align}
 
-In completed searches we compute Forward once per candidate using two dynamic programming rows. For query and reference intervals of lengths \(n\) and \(m\), we count \(nm\) Forward cells. Probalign ranks candidates by \(S_{\mathrm F}\). The comparison ranker uses the best anchored path retained during X-drop extension. Its score can fall below the unrestricted maximum in Eq.~\eqref{eq:viterbi}.
+In completed searches we compute Forward once per candidate using two dynamic programming rows. For query and reference intervals of lengths \(n\) and \(m\), we count \(nm\) Forward cells. Probalign ranks candidates by their Forward log-odds \(S_{\mathrm F}\). We also compare this ranking with ranking the same candidates by their anchored Viterbi scores.
 
 After applying the calibrated cutoff for the ranking score, we scan candidates in descending score order and report up to five distinct hits. We discard a hit when it overlaps a retained hit on both axes by at least 80\% of the shorter interval on each axis. Each hit retains the anchored traceback and its path score.
 
@@ -185,6 +192,7 @@ After applying the calibrated cutoff for the ranking score, we scan candidates i
 \label{sec:evaluation}
 
 \subsection{Simulated queries and sampling}
+\label{sec:simulator}
 
 We simulated queries with known source loci and base pairings \citep{hamada2011}. Each locus yielded one query per edit condition (Table~\ref{tab:simulator-edits}). For each query, we sampled bases from the ancestral profile and applied edits at rates set independently of the scoring HMM. Even without added edits, sampled bases can differ from the reference calls.
 
@@ -228,7 +236,7 @@ Span (bp) & Low & Middle & High \\
 
 Lowering a reporting cutoff can improve locus recovery and admit more chance hits. To compare methods at a common operating point, we calibrated the final reporting cutoff for each search configuration with its scoring and extension settings fixed. \citet{eddy2008} scored simulated random targets against fixed Pfam profiles to estimate null score distributions and expected counts of chance hits. We adopted the use of simulated background sequences and searched each control query against the full reference. We chose a 1\% target to keep chance reports rare during calibration. A control counts once if it returns any hit.
 
-We used 100 development controls and 200 held-out controls per span group. Control bases were drawn independently from \(f\) and their lengths were sampled from positive query lengths in the same span group and split. For each configuration, we pooled completed development controls across spans and used the best pre-cutoff score per query to set one threshold that met the 1\% target. The capped cutoff admitted hits on 5 of 500 development controls. The BLAST cutoff admitted hits on 2 of 500. We froze the thresholds and measured the fraction of independent held-out controls with any hit, both pooled and by span, since longer queries offer more opportunities for a chance hit. We also recorded control completion and the mean number of distinct hits per completed control.
+We used 100 development controls and 200 held-out controls per span group. Control bases were drawn independently from \(f\) and their lengths were sampled from positive query lengths in the same span group and split. For each configuration, we pooled completed development controls across spans and used the best pre-cutoff score per query to set one threshold that met the 1\% target. The Probalign cutoff admitted hits on 5 of 500 development controls. The BLAST cutoff admitted hits on 2 of 500. We froze the thresholds and measured the fraction of independent held-out controls with any hit, both pooled and by span, since longer queries offer more opportunities for a chance hit. We also recorded control completion and the mean number of distinct hits per completed control. Appendix~\ref{app:benchmark-design} gives the exact cutoff rule and BLASTn settings.
 
 \subsection{Recovery, alignment accuracy, and search work}
 
@@ -236,13 +244,13 @@ A reported hit with reference interval \(H\) recovered its true source interval 
 
 To evaluate alignment accuracy, we compared the top hit's traceback with the simulated base pairings \citep{hamada2011}. Aligned-pair precision is the fraction of reported pairs found in the simulated alignment. Recall is the fraction of simulated pairs recovered by the traceback.
 
-For computational performance, we timed index or database preparation separately from query search and counted gapped-extension and Forward cells separately. We recorded true seed and anchor recovery. To measure the effect of the gapped DP cap, we repeated the tuned search on the same positives and controls with that cap disabled. We held the seed-hit and ungapped caps, X-drop settings, ranker, and reporting cutoff fixed.
+For computational performance, we timed index or database preparation separately from query search and counted gapped-extension and Forward cells separately. We recorded true seed and anchor recovery. Appendix~\ref{app:benchmark-design} defines these metrics and gives the work caps by span. To measure the effect of the gapped DP limit, we repeated the tuned search on the same positives and controls with an unlimited gapped DP-cell budget. We held the seed-hit and ungapped caps, X-drop settings, ranker, and reporting cutoff fixed.
 
 \section{Results}
 
-\subsection{Overall recovery and false hits}
+\subsection{Overall recovery}
 
-Pooling spans, confidence groups, and edit conditions, top-1 recovery was 81.3\% for capped Probalign and 99.1\% for MAP-reference BLAST (Table~\ref{tab:heldout-overall}). The paired difference was \(-17.8\) percentage points (95\% source-block bootstrap CI \(-23.2\) to \(-12.6\)).
+Pooling spans, confidence groups, and edit conditions, top-1 recovery was 81.3\% for Probalign and 99.1\% for MAP-reference BLAST (Table~\ref{tab:heldout-overall}). The paired difference was \(-17.8\) percentage points (95\% source-block bootstrap CI \(-23.2\) to \(-12.6\)).
 
 \begin{table}[!htbp]
 \centering
@@ -265,45 +273,129 @@ Controls with any hit & 3/1,000 & 8/1,000 \\
 \end{tabular}
 \end{table}
 
-Capped Probalign and BLAST returned hits on 0.3\% and 0.8\% of completed controls. At 10,000 bases, the corresponding counts were 3 and 7 of 200 (Table~\ref{tab:heldout-by-span}).
-
 \subsection{Recovery by span, edit level, and confidence}
+\label{sec:recovery-by-span}
 
-At 5,000 bases under stress edits, capped Probalign recovered 5 of 15 queries and BLAST recovered 15. At 10,000 bases the corresponding stress-edited counts were 0 and 15 (Fig.~\ref{fig:heldout-recovery}). Pooling spans and edit conditions, capped Probalign recovered 60, 62, 61 of 75 in the low-, middle-, and high-confidence groups, respectively. The BLAST counts were 74, 75, 74.
+Pooling the 100-, 500-, and 1,000-base spans, Probalign and MAP-reference BLASTn each recovered 133 of 135 queries at rank one (Table~\ref{tab:top1-by-span}). At 5,000 bases, both methods recovered all queries with no added or moderate edits. At 10,000 bases, Probalign recovered all 15 queries with no added edits and none of the 30 with moderate or stress edits. BLASTn recovered all 45.
 
-\begin{figure*}[!t]
+\begin{table}[!htbp]
 \centering
-\input{figures/heldout-recovery.tex}
-\caption{Top-1 locus recovery by source span and edit condition at the frozen cutoffs, with and without the Probalign gapped DP cap. Each point pools the three confidence groups. Each point represents 15 positive queries.}
-\figalttext{Three plots compare top-1 recovery for capped Probalign, uncapped Probalign, and MAP-reference BLAST by source span and edit condition.}
-\label{fig:heldout-recovery}
-\end{figure*}
+\caption{Held-out top-1 recovery by source span. Each row pools 45 queries across all edit conditions and source-confidence groups.}
+\label{tab:top1-by-span}
+\footnotesize
+\begin{tabular}{rcc}
+\hline
+Source span (bp) & Probalign & MAP-reference BLASTn \\
+\hline
+100 & 97.8\% & 95.6\% \\
+500 & 100.0\% & 100.0\% \\
+1,000 & 97.8\% & 100.0\% \\
+5,000 & 77.8\% & 100.0\% \\
+10,000 & 33.3\% & 100.0\% \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:top1-stress-by-span} shows the percentage of stress-edited queries whose top hit recovered the source locus. Each row contains 15 queries, five from each confidence group. At 5,000 and 10,000 bases, Probalign recovered 5 and 0 of 15 queries, respectively. BLASTn recovered all 15 at both spans.
+
+\begin{table}[!htbp]
+\centering
+\caption{Held-out top-1 recovery under stress edits by source span, pooled across confidence groups.}
+\label{tab:top1-stress-by-span}
+\footnotesize
+\begin{tabular}{rcc}
+\hline
+Source span (bp) & Probalign & MAP-reference BLASTn \\
+\hline
+100 & 93.3\% & 86.7\% \\
+500 & 100.0\% & 100.0\% \\
+1,000 & 93.3\% & 100.0\% \\
+5,000 & 33.3\% & 100.0\% \\
+10,000 & 0.0\% & 100.0\% \\
+\hline
+\end{tabular}
+\end{table}
+
+Pooling spans and edit conditions, Probalign recovered 80.0\%, 82.7\%, and 81.3\% in the low-, middle-, and high-confidence groups, respectively. BLASTn recovered 98.7\%, 100.0\%, and 98.7\% in those groups. The recovery gap was similar across confidence groups, and the Probalign losses under moderate and stress edits at 10,000 bases occurred in all three groups.
+
+Pooled held-out false-hit rates were 0.3\% for Probalign and 0.8\% for BLASTn, both below the 1\% calibration target. At 10,000 bases, the rates were 1.5\% (3/200) and 3.5\% (7/200), respectively (Table~\ref{tab:heldout-by-span}).
 
 \subsection{Contributions of weighted seeds and Forward ranking}
 
-With extension and ranking fixed, weighted and called seeds found a true seed on 225 and 224 of 225 queries. Their top-1 recovery counts were 183 and 188, respectively (weighted minus called, \(-2.2\) percentage points, 95\% CI \(-4.6\) to \(-0.4\)). They reported hits on 3 and 3 controls.
+With extension and ranking fixed, weighted and called seeds found a true seed on 225 and 224 of 225 queries. Their top-1 recovery counts were 183 and 188, respectively. Both reported hits on three controls. The seed-detection gain therefore coincided with a net loss in top-1 recovery.
 
-Forward and anchored Viterbi ranked the same candidate intervals. Before reporting cutoffs, Forward moved 0 true loci into first place and 0 out. After separate calibration, the two rankers recovered 183 and 183 loci and reported hits on 3 and 3 controls, respectively.
+Forward and anchored Viterbi ranked the same candidate intervals. Before applying the reporting cutoffs, switching to Forward left the set of queries with a true locus at rank one unchanged. After separate calibration, both rankers recovered 183 loci at rank one and reported hits on three controls. Reusing the anchored Viterbi scores thus matched Forward's recovery at the same observed false-hit rate.
 
 \subsection{Signal retained by the MAP reference}
 
-The low-confidence stress groups at 5,000 and 10,000 bases each contained five queries. Median identity to the MAP reference at simulated true pairs was 81.4\% and 82.8\%. Before masking, the median numbers of overlapping exact 11-mers contiguous in both sequences were 496 and 1,078, respectively.
+We used the simulator's known alignment to compare each stress-edited query with its MAP source interval in the lowest confidence group. For each query, we measured the fraction of true aligned base pairs that matched and counted overlapping windows of 11 consecutive exact matches with no gaps in either sequence. We counted these windows before BLASTn's low-complexity masking, so they represent potential seed matches. Even in this low-confidence, stress-edited group, the median query shared hundreds of exact 11-mers with its MAP source interval (Table~\ref{tab:map-signal}).
+
+\begin{table}[!htbp]
+\centering
+\caption{MAP-reference signal for stress-edited queries from low-confidence loci. Identity is measured at true aligned base pairs. Both metrics are medians across queries.}
+\label{tab:map-signal}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rccc}
+\hline
+Source span (bp) & Queries & MAP identity & Exact 11-mers \\
+\hline
+5,000 & 5 & 81.4\% & 496 \\
+10,000 & 5 & 82.8\% & 1,078 \\
+\hline
+\end{tabular}
+\end{table}
 
 \subsection{Search completion and work}
 
-Capped Probalign completed 188/225 positive searches, and 34 incomplete searches had already proposed a qualifying interval. Removing the gapped DP cap completed 225/225 and raised top-1 recovery from 183 to 217 (\(+15.1\) percentage points, 95\% source-block bootstrap CI \(10.4\) to \(20.2\)). At the same reporting cutoff, the hit counts on controls were 3/1,000 and 3/1,000.
+Probalign's recovery losses were concentrated in the stress-edited queries at 5,000 bases and in the moderate- and stress-edited queries at 10,000 bases (Section~\ref{sec:recovery-by-span}). Of the 37 searches stopped by the gapped-extension work cap, 34 had already proposed a qualifying interval. To measure how much the cap contributed to these losses, we repeated the same held-out searches with a higher gapped-extension work allowance, keeping the profile HMM, other search settings, and reporting cutoff fixed.
+
+All 225 positive searches finished. The three groups identified in Section~\ref{sec:recovery-by-span} accounted for all 34 additional recoveries (Table~\ref{tab:gapped-cap-recovery}). Overall recovery rose from 81.3\% to 96.4\% (\(+15.1\) percentage points, 95\% source-block bootstrap CI \(10.4\) to \(20.2\)). Both runs reported hits on 3 of 1,000 held-out controls.
+
+\begin{table}[!htbp]
+\centering
+\caption{Recovery and alignment accuracy with standard and increased gapped-extension work allowances. Overall recovery pools all spans and edit conditions. Aligned-pair means cover positive queries with a reported top hit.}
+\label{tab:gapped-cap-recovery}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rlcc}
+\hline
+Span (bp) & Edits & Standard & Increased \\
+\hline
+5,000 & Stress & 5/15 & 12/15 \\
+10,000 & Moderate & 0/15 & 15/15 \\
+10,000 & Stress & 0/15 & 12/15 \\
+\hline
+\multicolumn{2}{l}{Overall top-1 recovery} & 183/225 & 217/225 \\
+\multicolumn{2}{l}{Mean aligned-pair precision (\%)} & 99.2 & 99.0 \\
+\multicolumn{2}{l}{Mean aligned-pair recall (\%)} & 97.3 & 96.9 \\
+\hline
+\end{tabular}
+\end{table}
 
 Across the held-out batch, gapped work rose from 700 to 982 million cells. Forward work rose from 5,649 to 5,748 million cells. The searches took 147.5 and 163.7 seconds with six concurrent workers. BLASTn took 64.9 seconds with one thread. These timings exclude index or database preparation. The baseline and tuning runs overlapped on the same machine, so the cell counts provide the direct comparison of work.
 
 \section{Discussion}
 
-Searching the MAP reconstruction with BLAST recovered more loci than Probalign, including in the lowest confidence group. On this fragment, even the low-confidence 10-kb loci averaged about 90\% confidence in the called base. After the most severe simulated edits, these queries still shared many exact 11-mers with their source intervals. A long query thus provided many opportunities to seed a local alignment, and gapped extension could carry that alignment across differences from the MAP sequence. \citet{hudek2005} likewise found that retaining ancestral ambiguity did not improve alignment accuracy in their simulations, although their task was to align reconstructed ancestors. Our comparison measures the performance of the full search pipelines. Isolating the contribution of probabilistic match emissions would require holding seeding and extension settings fixed while changing the emissions.
+MAP-reference BLASTn recovered more queries than Probalign, with a similar gap across the three source-confidence groups. Even under stress edits in the lowest confidence group, median counts of exact 11-mer matches to the MAP source intervals were in the hundreds before masking (Table~\ref{tab:map-signal}). The retained sequence signal provided many potential seeds and helps explain why BLASTn recovered all stress-edited queries at 5,000 and 10,000 bases. \citet{hudek2005} likewise found limited benefit from retaining ancestral ambiguity in simulations of alignment between reconstructed ancestors.
 
-Removing the gapped cap converted 34 incomplete positive searches into top-ranked recoveries. The added work shows the cost of continuing to extend anchors after the capped run stops. Grouping overlapping ungapped hits before extension could reduce repeated work, adapting diagonal bookkeeping from nucleotide BLAST \citep{ncbinaungapped}. For longer queries, chaining collinear anchors could guide banded extension \citep{li2018}. The relevant comparison is recovery at matched false-hit rates and measured work.
+Increasing Probalign's gapped-extension work allowance raised top-1 recovery to 96.4\%, closing 34 of the original 40-query gap with BLASTn while keeping the scoring model and reporting cutoff fixed. Among queries with a reported top hit, Probalign with the higher work allowance achieved 99.0\% mean aligned-pair precision and 96.9\% mean recall. MAP-reference BLASTn achieved 98.6\% precision and 97.9\% recall. Isolating the contribution of probabilistic match emissions would require holding seeding and extension settings fixed while changing the emissions.
 
-Forward can account for alternative gap placements within an interval, while anchored extension determines its endpoints. A permissive Viterbi filter, as used in HMMER3 and nhmmer, could reserve Forward for promising intervals \citep{eddy2011,wheeler2013}. It would save work downstream of the gapped-extension limit.
+Probalign's recovery gain required about 40\% more gapped dynamic-programming work, and both Probalign runs reported hits on three held-out controls. BLASTn completed the held-out batch faster in our runs, taking 64.9 seconds with one thread compared with 163.7 seconds for Probalign with the higher work allowance and six workers. Thus, relaxing the work limit brought Probalign close to BLASTn in locus recovery on this benchmark, at a higher observed search time.
 
-The benchmark used one ancestral fragment and simulated edits. Sampling bases independently from the same profile used for scoring leaves uncertainty about how either method transfers to real homologues, particularly where ancestral errors cluster. Each span and confidence group was represented by five source loci. All three capped false hits occurred at 10 kb. Length-specific calibration on a larger panel of composition-matched controls would test whether comparable false-hit rates can be maintained across spans. Homologous sequences from additional regions with independently established loci would provide an external test of recovery. A separate training set of such sequences would also allow the gap transition probabilities, currently chosen to favor infrequent short gaps, to be estimated by Baum--Welch with the alignment paths treated as unknown \citep{durbin1998}.
+Weighted seeds found one additional true seed and yielded fewer top-1 recoveries overall. Forward ranking can favor candidates supported by several plausible alignment paths, a property that has improved detection in profile HMM homology searches \citep{eddy2008}. On this benchmark, Forward and anchored Viterbi recovered the same queries at rank one. Both rankers scored the same intervals from gapped extension, and the work cap stopped the same searches before final ranking. Short queries already had high recovery and yielded few candidate intervals on average, leaving limited room for reranking to improve recovery. The benefit of Forward ranking remains an open question for queries with several plausible source loci.
+
+\subsection{Limitations}
+
+The benchmark covered one ancestral fragment. Even its lowest-confidence 10,000-base loci averaged about 92\% confidence in the called base, leaving open whether probabilistic search offers greater gains on more uncertain references.
+
+Probalign's recovery on long, edited queries was limited by the cost of gapped extension. Increasing the work allowance improved recovery and increased the observed batch runtime from 147.5 to 163.7 seconds. Reducing gapped-extension work could preserve those recoveries within a practical search budget.
+
+\subsection{Future work}
+
+Increasing the gapped-extension work allowance recovered 34 additional queries and increased gapped dynamic-programming work by about 40\%. Future experiments could test whether grouping overlapping anchors before extension, inspired by diagonal bookkeeping in nucleotide BLAST \citep{ncbinaungapped}, or using collinear anchor chains to guide banded extension \citep{li2018} reduces work while preserving recovery. Each experiment would measure top-1 recovery, dynamic-programming work, and runtime at a common false-hit calibration target.
+
+Collecting homologous sequences with known corresponding loci would provide training data for estimating the HMM's gap transition probabilities. We could then test on separate loci whether the fitted probabilities improve recovery over the current heuristic settings.
 
 \bibliographystyle{oup-abbrvnat}
 \bibliography{references}
@@ -311,39 +403,39 @@ The benchmark used one ancestral fragment and simulated edits. Sampling bases in
 
 \section*{AI use disclosure}
 
-I used OpenAI Codex to generate and revise substantial parts of the Probalign codebase, including the search implementation and the scripts for running and evaluating benchmarks. Codex helped draft the V1 and V2 project plans and develop the experiments, including the initial simulation and evaluation protocol, the development and held-out panels, and the later threshold-tuning and component comparisons. I reviewed the generated code, experimental plans, and results in detail and iterated on the implementation and experiments before settling on the methods and analyses presented here.
+I used OpenAI Codex to develop and revise the Probalign implementation and benchmark scripts, and to iterate on the experimental design. This included refining the simulation and evaluation protocol, running the benchmarks, and updating tables and figures from the results. I reviewed the main sections of the generated code and used the results to guide revisions to the implementation and experiments.
 
-I personally read and reviewed the cited research papers, checked the claims attributed to them against the original sources, and verified how the ideas adapted from those papers applied to this project. I wrote the report myself and used AI agents for suggestions on wording, clarity, and expression in selected passages. I used Codex to rerun the balanced experiments and update their results, figures, and accompanying descriptions. I reviewed those changes and made the final editorial decisions.
+I reviewed the cited papers and used them to ground the project's design and interpretation. Codex helped me organize the report, draft and revise selected passages, and improve the wording of individual sentences. I reviewed the resulting text and made the final editorial decisions.
 
 \begin{appendices}
 \section{Benchmark sampling and search limits}
 \label{app:benchmark-design}
 
-We shuffled the blocks, including the final partial block, with Python's \texttt{Random(561)} to distribute the two samples across the fragment. We assigned ten blocks to development and 21 to held-out evaluation. All span and confidence groups had sufficient eligible starts. At 10,000 bases the development cut points were 0.9253 and 0.9394, and held-out groups had eligible starts in 12, 13, and 10 blocks. The query manifests record block assignments, exact confidence boundaries, and base-level truth.
+We shuffled the 20-kb blocks, including the final partial block, with Python's \texttt{Random(561)}. We assigned ten blocks to development and 21 to held-out evaluation. The query manifests record block assignments, confidence boundaries, and base-level truth.
 
 At each unprocessed base the simulator copied, substituted, or initiated an indel using the rates in Table~\ref{tab:simulator-edits}. Substitution targets were uniform among the other three bases. Insertions drew uniform bases and placed them before the current base, which was then copied. Deletions skipped the specified number of bases, or copied the current base if too few remained. We redrew empty queries.
 
-A feasibility pilot on 5,000- and 10,000-base development queries informed the per-query work caps. The preliminary held-out benchmark used 20 loci per span and confidence group, and the final evaluation used five. The Probalign searches capped seed hits at 100,000 per query. The caps on ungapped base-pair evaluations and gapped dynamic programming cells were 5 and 1 million through 1,000 bases, 20 and 8 million at 5,000 bases, and 80 and 16 million at 10,000 bases, respectively. We used the same caps across Probalign configurations within each span for the primary comparisons. Gapped cells count the coordinates evaluated during anchored extension. Forward cells are counted separately. Searches stopped at a work cap count as incomplete and remain in the recovery denominator without confirmed recovery. Each stop records which limit was hit, and any returned hits are provisional. Seed recovery requires a seed whose entire set of aligned pairs agrees with the simulated alignment. Anchor recovery requires a passing anchor at a true aligned pair.
+The feasibility pilot used 12 development queries at each of the 5,000- and 10,000-base spans. When a search reached a work limit, we doubled that limit for the affected span up to a preset ceiling. At 10,000 bases the gapped cap reached its ceiling of 16 million cells. All searches finished in the final pilot trial.
 
-For each configuration we calibrated on the maximum candidate score per completed control, assigning \(-\infty\) to controls with no candidate. For \(N\) completed controls, the cutoff was placed just above the \((\lfloor0.01 N\rfloor+1)\)th largest score when finite. If fewer scores were finite, all finite scores could pass. The ranking scores were Forward log-odds, the anchored Viterbi path score, or the BLAST bit score, depending on the configuration. We ran BLAST+ 2.17.0+ with \texttt{-task blastn -strand plus}, default masking and scoring, and an E-value ceiling of 10,000 before applying the calibrated bit-score cutoff. Both methods used the same overlap filter and five-hit reporting limit.
+The Probalign searches allowed up to 100,000 seed hits per query. The caps on ungapped base-pair evaluations and gapped dynamic-programming cells were 5 and 1 million through 1,000 bases, 20 and 8 million at 5,000 bases, and 80 and 16 million at 10,000 bases, respectively. The primary comparisons used the same caps across Probalign configurations within each span. Gapped cells count coordinates evaluated during anchored extension. Searches stopped at a work cap count as incomplete and remain in the recovery denominator. Their hits are provisional. Seed recovery requires all aligned pairs in the seed to agree with the simulated alignment. Anchor recovery requires a passing anchor at a true aligned pair.
+
+For each configuration we calibrated on the maximum candidate score per completed control, assigning \(-\infty\) to controls with no candidate. For \(N\) completed controls, the cutoff was placed just above the \((\lfloor0.01 N\rfloor+1)\)th largest score when finite. If fewer scores were finite, all finite scores could pass. At the 1\% target, the cutoffs were 36.06329 bits for Forward with either seed policy and 36.06281 bits for anchored Viterbi with weighted seeds, rounded to five decimal places. MAP-reference BLASTn hits required a bit score above 36.5. We ran BLAST+ 2.17.0+ with \texttt{-task blastn -strand plus}, default masking and scoring, and an E-value ceiling of 10,000 before applying the calibrated bit-score cutoff. Both methods used the same overlap filter and five-hit reporting limit.
 
 \begin{table}[!htbp]
 \centering
-\caption{Held-out recovery and false hits by source span, pooling edit conditions and confidence groups. Each span includes 45 positives and 200 controls.}
+\caption{Held-out controls with at least one reported hit by source span. Each span includes 200 controls.}
 \label{tab:heldout-by-span}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{rcccc}
+\begin{tabular}{rcc}
 \hline
- & \multicolumn{2}{c}{Loci recovered} & \multicolumn{2}{c}{Controls with hits} \\
-\cline{2-3}\cline{4-5}
-Span (bp) & Probalign & BLAST & Probalign & BLAST \\
+Span (bp) & Probalign & MAP-reference BLASTn \\
 \hline
-100 & 44/45 & 43/45 & 0 & 0 \\
-500 & 45/45 & 45/45 & 0 & 0 \\
-1,000 & 44/45 & 45/45 & 0 & 1 \\
-5,000 & 35/45 & 45/45 & 0 & 0 \\
-10,000 & 15/45 & 45/45 & 3 & 7 \\
+100 & 0 & 0 \\
+500 & 0 & 0 \\
+1,000 & 0 & 1 \\
+5,000 & 0 & 0 \\
+10,000 & 3 & 7 \\
 \hline
 \end{tabular}
 \end{table}
@@ -353,7 +445,7 @@ Span (bp) & Probalign & BLAST & Probalign & BLAST \\
 
 We kept the reference profile, weighted 11-mer index, seed cutoff \(\rho=0.75\), and span-specific work caps fixed. The initial screen used 90 development positives. This comprised two loci per span and confidence group, each simulated under three edit conditions. Starting from \((X_u,T_u,X_g)=(12,16,16)\) bits, we tested \(X_g\) at 16, 24, and 32 bits. At the better of the two wider drops we tested \(T_u\) at 12, 16, 20, 24, 28, and 32 bits. We repeated the gapped drop comparison at the selected trigger, then compared \(X_u\) at 8, 12, and 16 bits using the leading gapped settings. We ordered the screen by the number of completed searches with a qualifying candidate, then overall completion and fewer gapped DP cells. An exact tie favored the initial setting.
 
-The confirmation stage used the initial setting and the two leading alternatives on 135 development positives and 100 controls per span. Each span contributed three loci per confidence group. Each final reporting cutoff targeted at most 1\% of completed development controls with any hit. We ranked settings by top-1 locus recovery, then positive completion and fewer combined gapped and Forward DP cells. An exact tie favored the initial setting. The selected settings were \((X_u,T_u,X_g)=(16,32,32)\) bits. The reported held-out panel uses the same reserved blocks and excludes the source starts used at the same span in preliminary runs. Distinct starts can still yield overlapping intervals.
+The confirmation stage used the initial setting and the two leading alternatives on 135 development positives and 100 controls per span. Each span contributed three loci per confidence group. Each final reporting cutoff targeted at most 1\% of completed development controls with any hit. We ranked settings by top-1 locus recovery, then positive completion and fewer combined gapped and Forward DP cells. An exact tie favored the initial setting. The selected settings were \((X_u,T_u,X_g)=(16,32,32)\) bits. The preliminary held-out benchmark used 20 loci per span and confidence group. The reported held-out panel uses the same reserved blocks and excludes the source starts used at the same span in preliminary runs. Distinct starts can still yield overlapping intervals.
 
 \begin{table}[!ht]
 \caption{Development confirmation on 135 positives at the calibrated reporting cutoffs. Each cutoff was calibrated on 500 controls.}
@@ -375,13 +467,34 @@ Increasing \(X_g\) from 16 to 32 bits at the original trigger raised the number 
 \section{Weighted index construction}
 \label{app:weighted-index}
 
-Let \(W\) be the indexed lengths and \(\tau_w\) the build cutoff at length \(w\). At reference position \(i\), write \(\ell_i(b)=\log_2 P_i(b)\) and \(m_i=\max_b\ell_i(b)\). For each start \(j\), precompute \(U_j(d)=\sum_{k=0}^{d-1}m_{j+k}\), the log probability of its most probable prefix of length \(d\). For a prefix of length \(d\), let \(\delta\) be its log probability minus \(U_j(d)\). A word of length \(w\) qualifies when \(\delta\ge t_j(w)=\log_2\tau_w-U_j(w)\). Set \(t_j(w)=+\infty\) for unindexed lengths and windows extending past the reference. Let \(T_j(d)=\min_{w\ge d}t_j(w)\).
+\noindent\textbf{Inputs, output, and notation}
 
+{\small
+\noindent\begin{tabular}{@{}l@{\hspace{0.6em}}p{.72\columnwidth}@{}}
+\(P_i(b)\) & Probability of base \(b\) at reference position \(i\). \\
+\(W,\ \tau_w\) & Indexed word lengths and the probability cutoff for length \(w\). \\
+\(j,\ k\) & Reference window start and offset from that start. \\
+\(\ell_i(b),\ m_i\) & Log probability of \(b\) and highest log probability at \(i\). \\
+\(s,\ d,\ s'\) & Current prefix, its length, and the prefix after appending \(b\). \\
+\(U_j(d),\ \delta\) & Best length-\(d\) log probability at \(j\), and the log probability of \(s\) minus \(U_j(d)\). \\
+\(t_j(w),\ T_j(d)\) & Minimum offset \(\delta\) required at length \(w\) and the smallest such cutoff among lengths \(w\ge d\). \\
+Index & For each word, a list of starts and log probabilities. \\
+\end{tabular}\par}
+
+\smallskip
+\noindent\textbf{Algorithm}
 \begin{algorithmic}
-\State Initialize an empty dictionary of occurrence lists.
+\State For each \(i\), compute \(\ell_i(b)\gets\log_2 P_i(b)\) for each base \(b\), and \(m_i\gets\max_b\ell_i(b)\).
+\State Initialize the index with empty occurrence lists.
 \For{each reference start \(j\)}
+  \State Compute \(U_j(d)\gets\sum_{k=0}^{d-1}m_{j+k}\) for each \(d\) that fits.
+  \State Set \(t_j(w)\gets\log_2\tau_w-U_j(w)\) for each \(w\in W\) that fits.
+  \State Set \(t_j(w)\gets+\infty\) for each remaining \(w\in W\).
+  \State Set \(T_j(d)\gets\min_{w\in W,\ w\ge d}t_j(w)\).
+  \State Use \(T_j(d)=+\infty\) if no such \(w\) exists.
   \State \textsc{Visit}\((j,\text{empty word},0)\)
 \EndFor
+\State \Return the index
 \Function{Visit}{$j,s,\delta$}
   \State \(d\gets |s|\)
   \If{\(\delta<T_j(d)\)}
@@ -391,43 +504,15 @@ Let \(W\) be the indexed lengths and \(\tau_w\) the build cutoff at length \(w\)
     \State Append \((j,U_j(d)+\delta)\) to the list for \(s\).
   \EndIf
   \If{\(\delta\ge T_j(d+1)\)}
-    \For{each \(b\in\mathcal B\) with \(P_{j+d}(b)>0\)}
-      \State \textsc{Visit}\((j,sb,\delta+\ell_{j+d}(b)-m_{j+d})\)
+    \For{each base \(b\) with \(P_{j+d}(b)>0\)}
+      \State Append \(b\) to \(s\) to obtain \(s'\).
+      \State \textsc{Visit}\((j,s',\delta+\ell_{j+d}(b)-m_{j+d})\)
     \EndFor
   \EndIf
 \EndFunction
 \end{algorithmic}
 
 Appending a base can only maintain or decrease \(\delta\). The test against \(T_j\) preserves prefixes that can qualify at any remaining length.
-
-\section{Search and reporting pipeline}
-
-\begin{figure}[!htbp]
-\centering
-\begin{tikzpicture}[
-  font=\scriptsize,
-  >={Stealth[length=4pt,width=4pt]},
-  stage/.style={draw, rounded corners=2pt, fill=blue!5, align=center,
-    text width=.39\columnwidth, minimum height=8mm, inner sep=2pt}
-]
-\node[stage] (lookup) at (0,0) {Exact query-word lookup\\Weighted index};
-\node[stage] (ungapped) at (4.1,0) {Ungapped X-drop\\Keep segments scoring \(\geq T_u\)};
-\node[stage] (gapped) at (4.1,-1.03) {Anchored Viterbi extension\\Propose endpoints and tracebacks};
-\node[stage] (group) at (0,-1.03) {Group identical endpoints\\Keep the highest-scoring traceback};
-\node[stage] (forward) at (0,-2.06) {Fixed-endpoint Forward\\Score each candidate};
-\node[stage] (filter) at (4.1,-2.06) {Apply cutoff and rank\\Remove overlapping hits};
-\node[stage] (report) at (4.1,-3.09) {Report up to five distinct hits\\Intervals, scores, and tracebacks};
-\draw[->] (lookup) -- (ungapped);
-\draw[->] (ungapped) -- (gapped);
-\draw[->] (gapped) -- (group);
-\draw[->] (group) -- (forward);
-\draw[->] (forward) -- (filter);
-\draw[->] (filter) -- (report);
-\end{tikzpicture}
-\caption{Probalign search and reporting for one query. Forward ranks the candidate interval pairs and hits retain the anchored Viterbi tracebacks. A search stopped by a work cap is marked incomplete and any returned hits are provisional.}
-\figalttext{Arrows connect exact weighted-word lookup, ungapped X-drop, anchored Viterbi extension, grouping of identical endpoints, fixed-endpoint Forward scoring, score and overlap filtering, and reporting of up to five distinct hits.}
-\label{fig:search-pipeline}
-\end{figure}
 
 \end{appendices}
 
