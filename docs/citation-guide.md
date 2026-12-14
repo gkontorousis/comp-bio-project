@@ -1,4 +1,4 @@
-# Citation guide for the V2 Introduction and Methods
+# Citation guide
 
 Use author–year citations for paraphrases in the manuscript. Keep section and equation locators here for review, and include a locator in the manuscript when directing the reader to a specific example, figure, or quotation.
 
@@ -27,5 +27,5 @@ Use author–year citations for paraphrases in the manuscript. Keep section and 
 
 - **Hamada et al. (2011)** evaluates locus mapping and aligned-column accuracy separately in §3.1.1 and simulates reads with known sources and edits in §3.1.2. Probalign samples from the ancestral base distributions and uses its own edit process and source-interval recovery rule. [Article](https://doi.org/10.1093/bioinformatics/btr537)
 - **Eddy (2008)** scores independently generated random targets against fixed Pfam profiles to characterize null score distributions and estimate E-values. See Figs. 2–5 and the description of `hmmsim` in Methods. We borrow the simulated controls and define our own operating point of at most 1% of completed control searches with any reported hit. Each control query searches the full reference. [Article](https://doi.org/10.1371/journal.pcbi.1000069)
-- The final held-out manifest records confidence distributions, block assignments, and panel sizes. The tuning protocol and frozen selection record the work caps, settings, and reporting cutoffs for the results in the main paper. [Held-out manifest](../results/reports/v2/extension-tuning/held-out/manifest.json) · [Tuning protocol](../results/reports/v2/extension-tuning/protocol.json) · [Frozen selection and cutoffs](../results/reports/v2/extension-tuning/frozen-selection.json)
-- The component comparison archive records the matched-panel seed and ranker tests at the selected extension settings. [Component results](../results/reports/v2/final-components/README.md) · [Seed availability](../results/reports/v2/final-components/sampled-locus-seed-summary.json)
+- The final held-out manifest records confidence distributions, block assignments, and panel sizes. The tuning protocol and frozen selection record the work caps, settings, and reporting cutoffs for the results in the main paper. [Held-out manifest](../results/reports/v2.2/extension-tuning/held-out/manifest.json) · [Tuning protocol](../results/reports/v2.2/extension-tuning/protocol.json) · [Frozen selection and cutoffs](../results/reports/v2.2/extension-tuning/frozen-selection.json)
+- The component comparison archive records the matched-panel seed and ranker tests at the selected extension settings. [Component results](../results/reports/v2.2/final-components/README.md) · [Seed availability](../results/reports/v2.2/final-components/sampled-locus-seed-summary.json)

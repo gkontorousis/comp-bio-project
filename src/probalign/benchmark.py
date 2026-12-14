@@ -126,7 +126,7 @@ def _pilot(config, output, reference, indexes, workers):
     spans = tuple(span for span in config.simulation.spans if span >= 5_000)
     limits = dict.fromkeys(config.simulation.spans, config.search)
     if not spans:
-        return limits, [], {}
+        return limits, []
     settings = replace(config.simulation, spans=spans, development_per_group=1,
                        controls_per_span=3, diagnostic_queries=0)
     generate_benchmark(reference, config.model, settings, output / "queries",
@@ -160,12 +160,7 @@ def _pilot(config, output, reference, indexes, workers):
         write_jsonl(output / f"{method}.jsonl", rows)
     overview = {name: stratify(evaluate(truth, rows)) for name, rows in measured.items()}
     write_json(output / "summary.json", {"wall_seconds": seconds, "methods": overview})
-    timings = {}
-    for method in ("weighted_forward", "called_forward"):
-        for result, row in zip(measured[method], truth):
-            if row["kind"] == "positive":
-                timings.setdefault(row["source_span"], []).append(result["search_ms"] / 1000)
-    return limits, history, timings
+    return limits, history
 
 
 def _seed_availability(reference, index, word_length, truths):
@@ -246,21 +241,11 @@ def run_benchmark(
         blast["status"] = "complete"
 
     print("Measuring long-span feasibility on development queries", file=sys.stderr, flush=True)
-    limits, trials, seconds_by_span = _pilot(config, output / "feasibility", reference, indexes, workers)
-    # Keep the long cohorts balanced. Use a development estimate of execution
-    # work per span to limit the scale of the held-out positive panels.
-    budget_seconds = 450
-    projected = {span: float(np.mean(samples)) * 2 for span, samples in seconds_by_span.items()}
-    counts = {span: min(settings.test_per_group, max(2, int(budget_seconds / (9 * seconds))))
-              for span, seconds in projected.items() if seconds > 0}
+    limits, trials = _pilot(config, output / "feasibility", reference, indexes, workers)
     dataset = output / "queries"
-    manifest = generate_benchmark(reference, config.model, settings, dataset,
-                                  test_counts_by_span=counts)
+    manifest = generate_benchmark(reference, config.model, settings, dataset)
     freeze = {"search_by_span": {span: asdict(params) for span, params in limits.items()},
-              "test_positives_per_group": {span: counts.get(span, settings.test_per_group)
-                                           for span in settings.spans},
-              "positive_time_budget_seconds_per_long_span": budget_seconds,
-              "pilot_estimated_seconds_per_positive": projected,
+              "test_positives_per_group": dict.fromkeys(settings.spans, settings.test_per_group),
               "feasibility_trials": len(trials), "operating_point_targets": _RATES}
     write_json(output / "frozen-design.json", freeze)
 

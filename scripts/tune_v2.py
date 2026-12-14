@@ -35,16 +35,17 @@ class Thresholds:
 BASELINE = Thresholds()
 CONFIRM_CONTROLS_PER_SPAN = 100
 FRESH_CONTROLS_PER_SPAN = 200
+FRESH_LOCI_PER_GROUP = 5
 FRESH_SAMPLING_SEED = 2026121001
 
 
-def development_subset(panel, *, short, long, controls):
+def development_subset(panel, *, loci_per_group, controls):
     counts = {}
     chosen = []
     for sequence, truth in panel:
         span = truth["source_span"]
         group = (span, truth.get("confidence_group"), truth.get("noise"))
-        allowed = controls if truth["kind"] == "negative" else (short if span < 5000 else long)
+        allowed = controls if truth["kind"] == "negative" else loci_per_group
         if counts.get(group, 0) < allowed:
             chosen.append((sequence, truth))
             counts[group] = counts.get(group, 0) + 1
@@ -84,6 +85,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--blast-bin", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=5)
+    parser.add_argument("--compare-uncapped", action="store_true",
+                        help="repeat the tuned held-out search with no gapped DP cap")
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be positive")
@@ -100,8 +103,8 @@ def main():
     frozen = json.loads((baseline / "frozen-design.json").read_text())
     caps = {int(span): SearchParameters(**params) for span, params in frozen["search_by_span"].items()}
     original, _ = _read_panel(baseline / "queries", "development")
-    screen_panel = development_subset(original, short=2, long=2, controls=0)
-    confirm_panel = development_subset(original, short=3, long=2, controls=CONFIRM_CONTROLS_PER_SPAN)
+    screen_panel = development_subset(original, loci_per_group=2, controls=0)
+    confirm_panel = development_subset(original, loci_per_group=3, controls=CONFIRM_CONTROLS_PER_SPAN)
     screen_truth = panel_files(out / "screen-panel", screen_panel)
     confirm_truth = panel_files(out / "confirm-panel", confirm_panel)
     protocol = {
@@ -121,7 +124,8 @@ def main():
         "confirm_controls_per_span": CONFIRM_CONTROLS_PER_SPAN,
         "fresh_heldout_controls_per_span": FRESH_CONTROLS_PER_SPAN,
         "fresh_heldout_sampling_seed": FRESH_SAMPLING_SEED,
-        "fresh_heldout_loci_per_span_and_confidence": {"up_to_1000": 5, "5000_and_10000": 3},
+        "fresh_heldout_loci_per_span_and_confidence": dict.fromkeys(caps, FRESH_LOCI_PER_GROUP),
+        "compare_uncapped_gapped_dp": args.compare_uncapped,
     }
     write_json(out / "protocol.json", protocol)
 
@@ -218,10 +222,10 @@ def main():
     prior_test = list(read_jsonl(baseline / "queries" / "test.truth.jsonl"))
     excluded = {span: {row["source_start"] for row in prior_test
                        if row["kind"] == "positive" and row["source_span"] == span} for span in caps}
-    fresh_settings = replace(cfg.simulation, test_per_group=5,
+    fresh_settings = replace(cfg.simulation, test_per_group=FRESH_LOCI_PER_GROUP,
                              controls_per_span=FRESH_CONTROLS_PER_SPAN, diagnostic_queries=0)
     generate_benchmark(ref, cfg.model, fresh_settings, out / "held-out",
-                       split_names=("test",), test_counts_by_span={span: 3 for span in caps if span >= 5000},
+                       split_names=("test",),
                        sampling_seed=FRESH_SAMPLING_SEED, excluded_test_starts=excluded)
     panel, truth = _read_panel(out / "held-out", "test")
     for row in truth:
@@ -248,6 +252,15 @@ def main():
             original_raw, original_elapsed = raw, elapsed
         save_evaluation(method, raw, confirmed[settings]["report_cutoff"], FORWARD_SCORE, elapsed)
 
+    if args.compare_uncapped:
+        print("Evaluating tuned settings without the gapped DP cap", file=sys.stderr, flush=True)
+        uncapped_limits = {span: replace(params, **asdict(selected), max_dp_cells=None)
+                           for span, params in caps.items()}
+        methods, elapsed = _search_panel(ref, {"weighted": index}, uncapped_limits,
+                                         cfg.model, panel, args.workers)
+        save_evaluation("tuned_uncapped", methods["weighted_forward"],
+                        confirmed[selected]["report_cutoff"], FORWARD_SCORE, elapsed)
+
     print("Evaluating MAP-reference BLASTn on the same queries", file=sys.stderr, flush=True)
     blast_test, elapsed = search_map_database(
         ref, out / "held-out" / "test.fa", out / "blast" / "test.tsv", executable, blast,
@@ -258,7 +271,7 @@ def main():
         "screen": {k.name: v for k, v in screened.items()},
         "confirmation": {k.name: v for k, v in confirmed.items()}, "evaluation": evaluation,
         "paired": {method: paired(metrics_by_method["tuned"], metrics_by_method[method])
-                   for method in ("original", "map_blast")},
+                   for method in evaluation if method != "tuned"},
         "blast": {**blast, "development_search_seconds": blast_dev_time},
         "elapsed_seconds": time.perf_counter() - start,
     }

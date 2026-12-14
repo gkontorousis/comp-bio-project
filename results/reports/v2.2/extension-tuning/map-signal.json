@@ -1,0 +1,16 @@
+{
+  "low_confidence_stress": {
+    "5000": {
+      "queries": 5,
+      "median_identity": 0.8142031379025599,
+      "median_words": 496,
+      "median_blast_pair_recall": 0.9663083918974783
+    },
+    "10000": {
+      "queries": 5,
+      "median_identity": 0.8280281107895824,
+      "median_words": 1078,
+      "median_blast_pair_recall": 0.9710442550569873
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "inputs_sha256": {
+    "configs/pilot.json": "8698829f7c7838df8c602768b00aabd5594daad1024f6ff2c2c7ed477de14fb2",
+    "/Users/georgekontorousis/git/comp-bio-project/data/chr22.maf.ancestors.42000000.complete.boreo.fa": "213eb93c215adcde49d37f58233d5415d32744827efff33939056a6d9ba139a5",
+    "/Users/georgekontorousis/git/comp-bio-project/data/chr22.maf.ancestors.42000000.complete.boreo.conf": "a7e538ab6e24ade8a64a0868dd601e08a1f4f90668ccee289ce2ae7a5223353c",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/protocol.json": "3f05ef074f869a865dbd7cd8c7bb207931548bbfacbfa4a31dd950c4ba7edc32",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/frozen-selection.json": "820be14d8040a8bfd60f6f503bb106dad81715ad39fe966d63624be9684e0429",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/confirm-panel/queries.fa": "1aad5f5f0b503e4c13028a4c9ff6cee6936b193522d66246111dee6ae4d2ab04",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/confirm-panel/truth.jsonl": "9b3287cc50c544813a3a804bb46a3fdfff669c776e0e88a9aab2e38f9ca14a05",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/held-out/test.fa": "0ffc543d823636b5ab5e02eed8c3d1de82928ec809b45db95636fa19c68f3ae5",
+    "results/runs/v2/reproduction/balanced.hhFMuj4Z/tuning/held-out/test.truth.jsonl": "da297cf82a585f391ac90dee449f8def117539249b383d5ba4e919a2d3261c1c"
+  },
+  "search_by_span": {
+    "100": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "500": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "1000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 5000000,
+      "max_dp_cells": 1000000
+    },
+    "5000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 20000000,
+      "max_dp_cells": 8000000
+    },
+    "10000": {
+      "word_length": 11,
+      "seed_rho": 0.75,
+      "x_u": 16,
+      "t_u": 32,
+      "x_g": 32,
+      "report_cutoff": 0,
+      "max_hits": 5,
+      "overlap": 0.8,
+      "max_seed_hits": 100000,
+      "max_ungapped_pairs": 80000000,
+      "max_dp_cells": 16000000
+    }
+  },
+  "model": {
+    "epsilon": 0.02,
+    "alpha_i": 0.005,
+    "alpha_d": 0.005,
+    "beta_i": 0.3,
+    "beta_d": 0.3,
+    "omega": 0.01,
+    "eta": null,
+    "background": "reference",
+    "r": 0.99
+  },
+  "operating_points": {
+    "primary": 0.01,
+    "lower_false_hit_target": 0.005,
+    "higher_false_hit_target": 0.02
+  },
+  "environment": {
+    "workers": 6,
+    "compiled_kernels": true,
+    "python": "3.12.13",
+    "machine": "arm64"
+  }
+}

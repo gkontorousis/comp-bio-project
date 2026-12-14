@@ -1,0 +1,107 @@
+[
+  {
+    "source_span": 100,
+    "confidence_group": "high",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.0,
+    "mean_fraction_with_alternate": 0.44222222222222224
+  },
+  {
+    "source_span": 100,
+    "confidence_group": "low",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.18222222222222223,
+    "mean_fraction_with_alternate": 0.5622222222222222
+  },
+  {
+    "source_span": 100,
+    "confidence_group": "middle",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.0,
+    "mean_fraction_with_alternate": 0.6177777777777778
+  },
+  {
+    "source_span": 500,
+    "confidence_group": "high",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.0,
+    "mean_fraction_with_alternate": 0.3787755102040816
+  },
+  {
+    "source_span": 500,
+    "confidence_group": "low",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.15755102040816327,
+    "mean_fraction_with_alternate": 0.4497959183673469
+  },
+  {
+    "source_span": 500,
+    "confidence_group": "middle",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.006122448979591836,
+    "mean_fraction_with_alternate": 0.6428571428571429
+  },
+  {
+    "source_span": 1000,
+    "confidence_group": "high",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.0,
+    "mean_fraction_with_alternate": 0.4638383838383838
+  },
+  {
+    "source_span": 1000,
+    "confidence_group": "low",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.08262626262626263,
+    "mean_fraction_with_alternate": 0.5642424242424242
+  },
+  {
+    "source_span": 1000,
+    "confidence_group": "middle",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.026666666666666665,
+    "mean_fraction_with_alternate": 0.5919191919191918
+  },
+  {
+    "source_span": 5000,
+    "confidence_group": "high",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.010541082164328659,
+    "mean_fraction_with_alternate": 0.4939078156312625
+  },
+  {
+    "source_span": 5000,
+    "confidence_group": "low",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.05218436873747495,
+    "mean_fraction_with_alternate": 0.5998797595190382
+  },
+  {
+    "source_span": 5000,
+    "confidence_group": "middle",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.04060120240480962,
+    "mean_fraction_with_alternate": 0.566813627254509
+  },
+  {
+    "source_span": 10000,
+    "confidence_group": "high",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.01941941941941942,
+    "mean_fraction_with_alternate": 0.5096296296296297
+  },
+  {
+    "source_span": 10000,
+    "confidence_group": "low",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.04234234234234234,
+    "mean_fraction_with_alternate": 0.5977977977977977
+  },
+  {
+    "source_span": 10000,
+    "confidence_group": "middle",
+    "sampled_loci": 5,
+    "mean_fraction_without_word": 0.02852852852852853,
+    "mean_fraction_with_alternate": 0.5487687687687688
+  }
+]

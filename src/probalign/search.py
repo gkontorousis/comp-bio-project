@@ -32,13 +32,17 @@ class SearchParameters:
     overlap: float = 0.8
     max_seed_hits: int = 100_000
     max_ungapped_pairs: int = 5_000_000
-    max_dp_cells: int = 1_000_000
+    max_dp_cells: int | None = 1_000_000
 
     def __post_init__(self):
-        for name in ("word_length", "max_hits", "max_seed_hits", "max_ungapped_pairs", "max_dp_cells"):
+        for name in ("word_length", "max_hits", "max_seed_hits", "max_ungapped_pairs"):
             value = getattr(self, name)
             if type(value) is not int or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+        if self.max_dp_cells is not None and (
+            type(self.max_dp_cells) is not int or not 0 < self.max_dp_cells < 2**63
+        ):
+            raise ValueError("max_dp_cells must be a positive signed 64-bit integer, or null")
         if not 0 < self.seed_rho <= 1 or not 0 < self.overlap <= 1:
             raise ValueError("seed_rho and overlap must be in (0, 1]")
         for name in ("x_u", "x_g"):
@@ -117,7 +121,7 @@ class Searcher:
             counts.ungapped_pairs += amount
 
         def spend_gapped_cell():
-            if counts.gapped_dp_cells >= params.max_dp_cells:
+            if params.max_dp_cells is not None and counts.gapped_dp_cells >= params.max_dp_cells:
                 raise _SearchLimit("dp_cell_limit")
             counts.gapped_dp_cells += 1
 
@@ -145,12 +149,12 @@ class Searcher:
             extensions = []
             for direction, size in ((-1, 1 + q + r),
                                     (1, len(encoded) + model.match.shape[1] - q - r)):
-                visited, q_length, r_length = ct.c_int(), ct.c_int(), ct.c_int()
+                visited, q_length, r_length = ct.c_int64(), ct.c_int(), ct.c_int()
                 gain = ct.c_double()
                 # A traceback cannot use more operations than the cell budget.
-                remaining = min(2**31 - 1, params.max_dp_cells - counts.gapped_dp_cells)
-                ops = ct.create_string_buffer(min(size, remaining + 1))
-                length = library.extend(
+                remaining = -1 if params.max_dp_cells is None else params.max_dp_cells - counts.gapped_dp_cells
+                ops = ct.create_string_buffer(size if remaining < 0 else min(size, remaining + 1))
+                length = library.extend_with_budget(
                     encoded, len(encoded), model.match, model.match.shape[1], q, r, direction,
                     self.transitions, model.insertion, x_gapped, remaining, ct.byref(visited),
                     ct.byref(q_length), ct.byref(r_length), ct.byref(gain), ops,

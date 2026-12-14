@@ -92,10 +92,10 @@ extern "C" int ungapped(
     return seed + gain + finish >= threshold;
 }
 
-extern "C" int extend(
+extern "C" int extend_with_budget(
     const int8_t* query, int n, const double* match, int m, int anchor_q, int anchor_r,
-    int direction, const double* a, double insertion, double drop, int budget,
-    int* visited, int* best_q, int* best_r, double* best, char* ops
+    int direction, const double* a, double insertion, double drop, int64_t budget,
+    int64_t* visited, int* best_q, int* best_r, double* best, char* ops
 ) {
     const int max_q = direction == 1 ? n - anchor_q - 1 : anchor_q;
     const int max_r = direction == 1 ? m - anchor_r - 1 : anchor_r;

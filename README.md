@@ -59,7 +59,7 @@ The reported benchmarks used C++17 kernels. If `c++ --version` fails, install a 
 - **Ubuntu or Debian, including WSL** — Run `sudo apt update && sudo apt install build-essential`. [Ubuntu GCC guide](https://ubuntu.com/developers/docs/howto/gcc-setup/)
 - **Fedora** — Run `sudo dnf install gcc-c++`. [Fedora C++ guide](https://developer.fedoraproject.org/tech/languages/c/cpp_installation.html)
 
-Build and enable the kernels from the repository root before running the benchmark. The Python implementation can take substantially longer, and the baseline benchmark uses pilot timings to size the long-span held-out panels. Run `unset PROBALIGN_KERNELS` to switch back to Python.
+Build and enable the kernels from the repository root before running the benchmark. The Python implementation can take substantially longer. Rebuild the native library when updating from an earlier release. Run `unset PROBALIGN_KERNELS` to switch back to Python.
 
 ```sh
 mkdir -p cache/native
@@ -69,42 +69,29 @@ export PROBALIGN_KERNELS="$PWD/cache/native/kernels.so"
 
 ### Full V2 experiments
 
-Run these commands from the same terminal. Use fresh output directories inside `results/runs/v2/reproduction/`. The baseline generates the query panels and frozen design used by tuning. The tuning run then generates the final held-out results and BLAST hits used for the component comparisons. The baseline sizes its long-query cohorts using pilot timings, so a fresh run can generate different query panels. To reproduce the report's exact panel, use the original baseline inputs as shown below.
+Run these commands from the same terminal. Use fresh output directories inside `results/runs/v2/reproduction/`. The baseline generates the query panels and frozen design used by tuning. The tuning run then generates the final held-out results and BLAST hits used for the component comparisons. Every baseline span has 20 loci per confidence group, and every final span has five per group. Each locus yields three edited-query conditions. The development pilot sets per-query work caps independently of sample size.
 
 ```sh
 uv run --locked probalign benchmark --config configs/pilot.json \
   --blast-bin "$BLAST_BIN" --workers 5 --output results/runs/v2/reproduction/baseline
 uv run --locked python scripts/tune_v2.py --blast-bin "$BLAST_BIN" --workers 6 \
-  --baseline results/runs/v2/reproduction/baseline --output results/runs/v2/reproduction/tuning
+  --baseline results/runs/v2/reproduction/baseline --output results/runs/v2/reproduction/tuning \
+  --compare-uncapped
 uv run --locked python scripts/compare_v2_components.py --workers 6 \
   --panels results/runs/v2/reproduction/tuning --output results/runs/v2/reproduction/components
 ```
 
-`results/reports/` contains the tracked aggregates and frozen settings. The CLI writes new search, simulation, and benchmark runs under `results/runs/v2/` unless you pass `--output`. Git ignores those runs, including their query panels, BLAST output, and per-query metrics.
+The current V2.2 results are under `results/reports/v2.2/`. The original V2 results from release `v2.1` remain under `results/reports/v2/`. [Results by version](results/reports/README.md) The CLI writes new search, simulation, and benchmark runs under `results/runs/v2/` unless you pass `--output`. Git ignores those runs, including their query panels, BLAST output, and per-query metrics.
 
 The pilot configuration uses `cache/indexes/` for reusable seed indexes. The optional compiled kernels go in `cache/native/`. These files can be regenerated from the inputs and source.
 
-### Rerun the reported held-out panel
+With `--compare-uncapped`, tuning evaluates the same held-out positives and controls a second time with the gapped DP cell cap disabled. The seed and ungapped limits, X-drop, and reporting cutoff stay fixed. The tuning summary records the paired recovery difference, false hits, completion, and work.
 
-Extract the original baseline inputs from the `v2.0` tag and rerun tuning and the component comparisons. Compare recovery counts and completion statuses to the tracked summaries. Elapsed times depend on the machine.
-
-```sh
-run_dir=results/runs/v2/reproduction
-original="$run_dir/v2.0"
-baseline=results/v2/benchmark
-mkdir -p "$original"
-git archive v2.0 "$baseline/frozen-design.json" "$baseline/queries/development.fa" \
-  "$baseline/queries/development.truth.jsonl" "$baseline/queries/test.truth.jsonl" | \
-  tar -x -C "$original"
-uv run --locked python scripts/tune_v2.py --blast-bin "$BLAST_BIN" --workers 6 \
-  --baseline "$original/$baseline" --output "$run_dir/reported-tuning"
-uv run --locked python scripts/compare_v2_components.py --workers 6 \
-  --panels "$run_dir/reported-tuning" --output "$run_dir/reported-components"
-```
+Historical instructions for the original 189-query panel are in the V2.1 release. [V2.1 README](https://github.com/gkontorousis/comp-bio-project/blob/v2.1/README.md)
 
 ## Development records
 
-The V1 and V2 plans document how the project evolved with Codex, including the original design, later experiments, and the decisions made during review. [V1 implementation plan](docs/v1-plan.md) · [V2 experimental plan](docs/v2-plan.md) · [Report citation guide](docs/citation-guide.md)
+The V1 and V2 plans document how the project evolved with Codex, including the original design, later experiments, and the decisions made during review. [V1 implementation plan](docs/v1-plan.md) · [V2 experimental plan](docs/v2-plan.md) · [V2.x experiment changes](docs/v2.x-plan.md) · [Report citation guide](docs/citation-guide.md)
 
 ## AI use disclosure
 

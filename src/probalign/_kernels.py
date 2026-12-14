@@ -20,9 +20,9 @@ if library:
         ct.c_double, ct.c_double, ct.c_double, ct.c_double, ct.c_int, _int, _int,
     ]
     library.ungapped.restype = ct.c_int
-    library.extend.argtypes = [
+    library.extend_with_budget.argtypes = [
         _dna, ct.c_int, _doubles, ct.c_int, ct.c_int, ct.c_int, ct.c_int,
-        _doubles, ct.c_double, ct.c_double, ct.c_int, _int, _int, _int,
+        _doubles, ct.c_double, ct.c_double, ct.c_int64, ct.POINTER(ct.c_int64), _int, _int,
         ct.POINTER(ct.c_double), ct.POINTER(ct.c_char),
     ]
-    library.extend.restype = ct.c_int
+    library.extend_with_budget.restype = ct.c_int

@@ -230,6 +230,12 @@ class SearchTests(unittest.TestCase):
         limited = Searcher(self.reference, self.index, replace(self.settings, max_dp_cells=1), self.hmm)
         stopped = limited.align("limited", self.word)
         self.assertEqual((stopped["status"], stopped["stop_reason"]), ("incomplete", "dp_cell_limit"))
+        uncapped = Searcher(self.reference, self.index, replace(self.settings, max_dp_cells=None), self.hmm)
+        finished = uncapped.align("limited", self.word)
+        self.assertEqual((finished["status"], finished["stop_reason"]), ("complete", None))
+        self.assertGreater(finished["counts"]["gapped_dp_cells"], 1)
+        self.assertEqual(finished["hits"], Searcher(self.reference, self.index, self.settings, self.hmm)
+                         .align("limited", self.word)["hits"])
 
     def test_truth_observer_and_recovery(self):
         query = self.word
