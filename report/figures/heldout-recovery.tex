@@ -7,10 +7,10 @@
   tick label style={font=\scriptsize},
   label style={font=\small},
   title style={font=\small},
-  probalign/.style={draw=blue!58!black, very thick, mark=*, mark size=1.8pt},
-  uncapped/.style={draw=teal!75!black,thick,densely dotted,mark=triangle*,mark size=2.4pt},
+  capped/.style={draw=blue!58!black, very thick, mark=*, mark size=1.2pt},
+  uncapped/.style={draw=teal!75!black,thick,densely dotted,mark=triangle,mark size=3.1pt,mark options={solid}},
   mapblast/.style={draw=orange!75!black, thick, densely dashed, mark=square,
-    mark size=2.6pt, mark options={solid}},
+    mark size=3.6pt, mark options={solid}},
 }
 \begin{groupplot}[
   group style={group size=3 by 1, horizontal sep=.053\textwidth, yticklabels at=edge left},
@@ -22,18 +22,18 @@
   enlarge x limits=false,
 ]
 \nextgroupplot[title={No added edits}, ylabel={Top-1 recovery (\%)}]
-\addplot[probalign] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
+\addplot[capped] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
 \addplot[uncapped] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
 \addplot[mapblast] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
 \nextgroupplot[title={Moderate}, xlabel={Source span (kb)}, legend columns=3, legend style={at={(0.5,-0.42)},anchor=north,font=\small,draw=none}]
-\addplot[probalign] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,0.0000)};
-\addlegendentry{Probalign}
+\addplot[capped] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,0.0000)};
+\addlegendentry{Profile-based search (capped)}
 \addplot[uncapped] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
-\addlegendentry{Probalign without DP cap}
+\addlegendentry{Profile-based search (uncapped)}
 \addplot[mapblast] coordinates {(0.1,100.0000) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
-\addlegendentry{MAP-reference BLAST}
+\addlegendentry{MAP-reference BLASTn}
 \nextgroupplot[title={Stress}]
-\addplot[probalign] coordinates {(0.1,93.3333) (0.5,100.0000) (1,93.3333) (5,33.3333) (10,0.0000)};
+\addplot[capped] coordinates {(0.1,93.3333) (0.5,100.0000) (1,93.3333) (5,33.3333) (10,0.0000)};
 \addplot[uncapped] coordinates {(0.1,93.3333) (0.5,100.0000) (1,93.3333) (5,80.0000) (10,80.0000)};
 \addplot[mapblast] coordinates {(0.1,86.6667) (0.5,100.0000) (1,100.0000) (5,100.0000) (10,100.0000)};
 \end{groupplot}
